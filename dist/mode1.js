@@ -1,7 +1,8 @@
+import {updateGestureMeter} from './gesture-feedback.js?v=1';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=7';
 import {paintGuideModel,disposeGuideModel} from './guide-3d.js';
 import {HandService} from './hand-service.js';
 import {PART_SHAPES} from './assembly-60482.js';
@@ -53,7 +54,7 @@ function update(){
  $('#step-label').textContent=`조립 단계 ${state.step+1}`;$('#step-title').textContent=step.title;$('#step-description').textContent=step.text;$('#step-why').textContent=step.why;
  $('#needed-part').textContent=set?`공식 설명서 ${step.pages.join('–')}쪽`:`${PARTS[step.part].name} × ${step.qty}`;
  $('#progress').style.width=`${(state.step+1)/STEPS.length*100}%`;$('#previous').disabled=state.step===0;$('#next').textContent=state.step===STEPS.length-1?'조립 마치기':'연결했어요';
- const control=state.mode==='control';$('.mode-bar').classList.toggle('controlling',control);$('#mode-name').textContent=control?'가이드 조작':'조립하기';$('#mode-description').textContent=control?'한 손 집기로 회전, 두 손 집기로 분해도를 조절해요.':'블록을 집거나 움직여도 모델은 돌아가지 않아요.';
+ const control=state.mode==='control';$('.mode-bar').classList.toggle('controlling',control);$('#mode-name').textContent=control?'가이드 조작':'조립하기';$('#mode-description').textContent=control?'엄지·검지 끝을 맞댄 채 손 전체를 움직이면 회전해요. 손끝을 떼면 멈춰요.':'블록을 집거나 움직여도 모델은 돌아가지 않아요.';
  $('#toggle-mode').textContent=control?'다시 조립하기':'가이드 조작 켜기';$('#toggle-mode').setAttribute('aria-pressed',String(control));
  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));
  $('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;
@@ -77,7 +78,7 @@ function modal(title,body,actions=''){
  $('#dialog').querySelectorAll('canvas[data-part]').forEach(c=>paintModel(c,{part:c.dataset.part}));gestures.reset();
 }
 function closeModal(){const wasOpen=$('#dialog').open;if(wasOpen)$('#dialog').close();registrationRect=null;gestures.reset();if(wasOpen&&returnFocus?.isConnected)returnFocus.focus({preventScroll:true});}
-function setMode(mode){if(modelUnavailable&&mode==='control'){say('3D 화면을 사용할 수 없어요. 공식 설명서로 이어가주세요.');return;}if(set&&mode==='control')guideDisplay='model';state.mode=mode;state.drawing=false;gestures.reset();log('입력 모드',mode);say(mode==='control'?'모델 조작을 켰어요. 한 손으로 집어 회전하거나, 두 손으로 집고 벌려 분해도를 살펴보세요.':'조립 상태로 돌아왔어요. 블록을 움직여도 모델은 돌아가지 않아요.');update();}
+function setMode(mode){if(modelUnavailable&&mode==='control'){say('3D 화면을 사용할 수 없어요. 공식 설명서로 이어가주세요.');return;}if(set&&mode==='control')guideDisplay='model';state.mode=mode;state.drawing=false;gestures.reset();log('입력 모드',mode);say(mode==='control'?'모델 조작을 켰어요. 엄지와 검지 끝을 맞대고 손 전체를 움직여보세요. 양손 각각 집은 채 벌리면 분해도를 조절해요.':'조립 상태로 돌아왔어요. 블록을 움직여도 모델은 돌아가지 않아요.');update();}
 function setView(view){
  if(set)guideDisplay='model';
  if(view==='front'){state.pose.angle=0;state.pose.pitch=0;}if(view==='back'){state.pose.angle=Math.PI;state.pose.pitch=.12;}if(view==='side'){state.pose.angle=Math.PI/2;state.pose.pitch=0;}if(view==='top'){state.pose.angle=0;state.pose.pitch=Math.PI/2;}if(view==='free'){state.pose.angle=-.7;state.pose.pitch=.48;}
@@ -171,9 +172,8 @@ function cameraStop(){++frameGeneration;service.stop();stream?.getTracks().forEa
 function onHands(landmarks,time){
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,blocked:state.paused||state.drawing||$('#dialog').open});state.lastGesture=result;
- const status={paused:'입력을 잠시 멈췄어요.',lost:'손이 보이지 않아요. 다시 보여주면 이어서 인식해요.',assembly:'모델을 움직이지 않고 조립할 수 있어요.','control-ready':'엄지와 검지를 붙여 집어주세요.','pinch-start':'집기 동작을 확인하고 있어요.',rotate:'한 손 집기 · 모델 회전 중',explode:'두 손 집기 · 분해도 조절 중',pointing:'가리킨 부품을 선택하고 있어요.',selected:'등록한 자리의 부품을 선택했어요.','point-outside':'등록한 부품 자리 안을 가리켜주세요.','no-zones':'먼저 실제 부품 자리를 등록해주세요.'};
- $('#gesture-state').textContent=status[result.status]||'';
+ const result=gestures.update(landmarks,{mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),blocked:state.paused||state.drawing||$('#dialog').open});state.lastGesture=result;
+ $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.pose){for(const key of['angle','pitch','exploded'])if(result.pose[key]!==undefined)state.pose[key]=state.pose[key]*.6+result.pose[key]*.4;if(result.pose.view)state.pose.view=result.pose.view;$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));$('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';paint();}
  if(result.selected)choosePart(result.selected.part,'손가락으로 선택 · 직접 등록한 자리');
@@ -187,7 +187,7 @@ function drawCamera(){
  const rect=videoRect(),toPixel=p=>({x:rect.x+(state.mirror?1-p.x:p.x)*rect.w,y:rect.y+p.y*rect.h});
  for(let i=0;i<state.zones.length;i++){const z=state.zones[i],p=toPixel({x:state.mirror?z.x+z.w:z.x,y:z.y});c.strokeStyle=state.selected===z.part?'#5974ff':'#92a4cc';c.lineWidth=state.lastGesture?.zone?.id===z.id?3:1.5;c.setLineDash([5,4]);c.strokeRect(p.x,p.y,z.w*rect.w,z.h*rect.h);c.setLineDash([]);c.font='12px sans-serif';c.fillStyle='#ffffffed';const text=`${i+1} · ${PARTS[z.part].name}`;const tw=c.measureText(text).width+12;c.fillRect(p.x,p.y-23,tw,22);c.fillStyle='#354365';c.fillText(text,p.x+6,p.y-7);}
  const connections=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
- for(const hand of state.lastHands){c.strokeStyle='#5974ffb0';c.lineWidth=1.5;for(const[a,b]of connections){const p=toPixel(hand[a]),q=toPixel(hand[b]);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();}for(const index of[4,8]){const p=toPixel(hand[index]);c.beginPath();c.arc(p.x,p.y,4,0,Math.PI*2);c.fillStyle='#5974ff';c.fill();}}
+ for(const hand of state.lastHands){c.strokeStyle=['rotate','explode','selected'].includes(state.lastGesture?.status)?'#16846e':'#5974ffb0';c.lineWidth=1.5;for(const[a,b]of connections){const p=toPixel(hand[a]),q=toPixel(hand[b]);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();}for(const index of[4,8]){const p=toPixel(hand[index]);c.beginPath();c.arc(p.x,p.y,4,0,Math.PI*2);c.fillStyle='#5974ff';c.fill();}}
  const point=state.lastGesture?.point;if(point){const p=toPixel(point);c.beginPath();c.arc(p.x,p.y,12,0,Math.PI*2);c.strokeStyle='#ffffff';c.lineWidth=3;c.stroke();c.beginPath();c.arc(p.x,p.y,12,-Math.PI/2,-Math.PI/2+Math.PI*2*(state.lastGesture.progress||0));c.strokeStyle='#5974ff';c.lineWidth=4;c.stroke();}
  if(state.drag){const {start,end}=state.drag;const a=toPixel({x:Math.min(start.x,end.x),y:Math.min(start.y,end.y)}),b=toPixel({x:Math.max(start.x,end.x),y:Math.max(start.y,end.y)});c.fillStyle='#5974ff22';c.strokeStyle='#5974ff';c.lineWidth=2;c.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));c.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));}
 }

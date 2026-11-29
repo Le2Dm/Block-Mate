@@ -1,18 +1,19 @@
+import {updateGestureMeter} from './gesture-feedback.js?v=1';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
 import {createInputDock} from './handsfree-ui.js';
 import {CreativeModel} from './create-3d.js';
 import {HandService} from './hand-service.js';
-import {GestureController,handFeatures,containedVideoRect,clamp} from './mode1-core.js';
+import {GestureController,TargetDwell,containedVideoRect,clamp} from './mode1-core.js?v=7';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultPose=()=>({angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1});
 const state={inventory:{...INITIAL_STOCK},confirmed:false,phase:'stock',config:null,selected:null,proposal:null,pending:null,history:[],request:'',mode:'control',pose:defaultPose(),step:0,completed:false,mic:false,sound:false};
-let model=null,candidateModels=[],candidates=[],stream=null,cameraPending=false,cameraGeneration=0,recognition=null,restartTimer,drag=null,lastCommand='',lastCommandAt=0,speaking=false,voiceGeneration=0,hover=null,hoverAt=0,latched=null;
-const gestures=new GestureController();
+let model=null,candidateModels=[],candidates=[],stream=null,cameraPending=false,cameraGeneration=0,recognition=null,restartTimer,drag=null,lastCommand='',lastCommandAt=0,speaking=false,voiceGeneration=0;
+const gestures=new GestureController(),targetDwell=new TargetDwell();
 state.paused=false;state.recovery=[];
 const dock=createInputDock({creative:true,onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else if(!service.ready)await service.start($('#video'));updateDock();},onPause:()=>setPaused(!state.paused),onCommand:text=>command(text)});
 function updateDock(){dock.update({mode:state.config?state.mode:'assembly',mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused});}
-function setPaused(value){state.paused=value;gestures.reset();$('#model-cursor').hidden=true;updateDock();say(value?'동작과 진행 명령을 잠시 멈췄어요. “계속할게”로 이어갈 수 있어요.':'현재 모습에서 이어서 진행해요.');}
+function setPaused(value){state.paused=value;gestures.reset();targetDwell.reset();$('#model-cursor').hidden=true;updateDock();say(value?'동작과 진행 명령을 잠시 멈췄어요. “계속할게”로 이어갈 수 있어요.':'현재 모습에서 이어서 진행해요.');}
 try{model=new CreativeModel($('#creative-model'));}catch{ $('#model-tip').textContent='3D를 시작하지 못했어요. 다른 브라우저 또는 그래픽 설정을 확인해주세요.';}
 $('#creative-model').addEventListener('model-error',()=>say('3D 연결이 끊겼어요. 페이지를 새로고침해주세요.'));
 function say(text){
@@ -98,17 +99,17 @@ function startBuild(){
  if(state.phase==='build')return;if(!state.config||state.phase!=='edit'){say('먼저 작품 후보를 선택해주세요.');return;}
  if(state.proposal||state.pending){say('변경 요청을 적용하거나 취소한 뒤 조립을 시작해주세요.');return;}
  const missing=shortages(state.config,state.inventory);if(missing.length){say('부품이 부족해요. '+missingText(missing));return;}
- state.phase='build';state.step=0;state.completed=false;state.selected=null;state.mode='assembly';state.pose=defaultPose();gestures.reset();$('#candidate-section').hidden=true;update();say(buildSteps(state.config)[0].text);$('#editor').scrollIntoView({block:'start',behavior:'smooth'});
+ state.phase='build';state.step=0;state.completed=false;state.selected=null;state.mode='assembly';state.pose=defaultPose();gestures.reset();targetDwell.reset();$('#candidate-section').hidden=true;update();say(buildSteps(state.config)[0].text);$('#editor').scrollIntoView({block:'start',behavior:'smooth'});
 }
 function moveStep(delta){
  if(state.paused){say('“계속할게”로 잠시 멈춤을 해제해주세요.');return;}
  if(state.phase!=='build'){say('“조립 시작”으로 단계별 가이드를 시작해주세요.');return;}
  const steps=buildSteps(state.config);if(state.completed&&delta>0)return;
  if(state.completed){state.completed=false;state.step=steps.length-1;}else if(state.step+delta>=steps.length){state.completed=true;}else state.step=clamp(state.step+delta,0,steps.length-1);
- state.mode='assembly';state.pose.exploded=0;gestures.reset();update();say(state.completed?'나만의 자동차를 완성했어요. 실제 연결 상태를 확인해주세요.':steps[state.step].text);
+ state.mode='assembly';state.pose.exploded=0;gestures.reset();targetDwell.reset();update();say(state.completed?'나만의 자동차를 완성했어요. 실제 연결 상태를 확인해주세요.':steps[state.step].text);
 }
-function setMode(mode){if(!state.config){say('먼저 작품을 선택해주세요.');return;}state.mode=mode;gestures.reset();update();say(mode==='control'?'모델 조작을 켰어요. 엄지와 검지를 집어 움직이면 회전해요.':'실제 조립으로 돌아왔어요. 손동작이 모델을 돌리지 않아요.');}
-function setView(view){state.pose.view=view;state.pose.angle=-.7;state.pose.pitch=.48;gestures.reset();update();}
+function setMode(mode){if(!state.config){say('먼저 작품을 선택해주세요.');return;}state.mode=mode;gestures.reset();targetDwell.reset();update();say(mode==='control'?'모델 조작을 켰어요. 엄지·검지 끝을 맞댄 채 손 전체를 움직이면 회전하고, 손끝을 떼면 멈춰요.':'실제 조립으로 돌아왔어요. 손동작이 모델을 돌리지 않아요.');}
+function setView(view){state.pose.view=view;state.pose.angle=-.7;state.pose.pitch=.48;gestures.reset();targetDwell.reset();update();}
 function command(value,voice=false){
  const text=String(value).trim();if(!text)return;const now=performance.now();if(voice&&text===lastCommand&&now-lastCommandAt<1800)return;lastCommand=text;lastCommandAt=now;$('#heard').textContent=text;
  if($('#dialog').open){if(/닫|취소/.test(text))$('#dialog').close();return;}
@@ -142,15 +143,18 @@ function handsResult(landmarks,time){
  if(document.hidden)return;
  const video=$('#video'),canvas=$('#hand-overlay'),rect=video.getBoundingClientRect();canvas.width=Math.max(1,Math.round(rect.width));canvas.height=Math.max(1,Math.round(rect.height));const ctx=canvas.getContext('2d'),r=containedVideoRect(canvas.width,canvas.height,video.videoWidth||640,video.videoHeight||480);
  for(const hand of landmarks){ctx.strokeStyle='#5974ff';ctx.lineWidth=2;for(const[a,b]of[[0,5],[5,9],[9,13],[13,17],[17,0],[5,6],[6,7],[7,8],[0,1],[1,2],[2,3],[3,4]]){ctx.beginPath();ctx.moveTo(r.x+(1-hand[a].x)*r.w,r.y+hand[a].y*r.h);ctx.lineTo(r.x+(1-hand[b].x)*r.w,r.y+hand[b].y*r.h);ctx.stroke();}}
- const cursor=$('#model-cursor'),pointers=landmarks.map(h=>handFeatures(h)).filter(h=>h?.pointing);
+ const cursor=$('#model-cursor');
  const blocked=state.paused||!state.config||!['edit','build'].includes(state.phase)||$('#dialog').open||!!drag;
- const result=gestures.update(landmarks,{mode:state.mode,...state.pose,mirror:true,now:time,blocked});
+ const result=gestures.update(landmarks,{mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked});
+ const pointers=result.hands.filter(h=>h.pointing);
  if(result.pose){Object.assign(state.pose,result.pose);$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=Math.round(state.pose.exploded*100)+'%';paint();}
- if(!blocked&&state.phase==='edit'&&pointers.length===1){const tip=pointers[0].tip,x=1-tip.x,y=tip.y,target=model?.pick(x,y);cursor.hidden=false;cursor.style.left=x*100+'%';cursor.style.top=y*100+'%';cursor.querySelector('span').textContent=target?GROUPS[target]:'모델을 가리켜주세요';
-  if(target!==hover){hover=target;hoverAt=time;latched=null;}
-  if(target&&time-hoverAt>=700&&latched!==target){latched=target;selectTarget(target,'검지로 가리키기');}
- }else{cursor.hidden=true;hover=null;latched=null;}
- $('#hand-status').textContent=!landmarks.length?'손이 보이지 않아요. 다시 보여주면 이어서 조작할 수 있어요.':state.mode==='control'?result.status==='rotate'?'집은 손의 움직임으로 모델을 돌리고 있어요.':result.status==='explode'?'양손 간격으로 분해도를 조절하고 있어요.':'검지로 부분을 선택하거나, 엄지와 검지를 집어 모델을 돌려보세요.':'조립 중이에요. “모델 돌릴게”라고 말하면 손동작 회전을 켤 수 있어요.';
+ let feedbackResult=result;
+ if(!blocked&&state.phase==='edit'&&pointers.length===1){const tip=pointers[0].tip,x=1-tip.x,y=tip.y,target=model?.pick(x,y);cursor.hidden=false;cursor.style.left=x*100+'%';cursor.style.top=y*100+'%';
+  const dwell=targetDwell.update(target,time);cursor.querySelector('span').textContent=target?`${GROUPS[target]} · ${Math.round(dwell.progress*100)}%`:'모델을 가리켜주세요';
+  feedbackResult={...result,status:target?'pointing':'no-zones',progress:dwell.progress};
+  if(dwell.selected){selectTarget(target,'검지로 가리키기');feedbackResult.status='selected';}
+ }else{cursor.hidden=true;if(blocked)targetDwell.reset();else targetDwell.update(null,time);}
+ $('#hand-status').textContent=updateGestureMeter($('#gesture-feedback'),feedbackResult,{mode:state.mode,creative:true});
 }
 const service=new HandService(handsResult,(status,message)=>{updateDock();if(status==='loading')$('#hand-status').textContent='손 인식 모델을 준비하고 있어요…';if(status==='error')$('#hand-status').textContent=message||'손 인식을 준비하지 못했어요. 카메라를 껐다 다시 켜주세요.';});
 async function cameraStart(){
@@ -159,7 +163,7 @@ async function cameraStart(){
  catch(error){if(generation===cameraGeneration){cameraStop();say(error.name==='NotAllowedError'?'카메라 권한을 허용하거나 화면 조작으로 진행해주세요.':error.message||'카메라를 시작하지 못했어요.');}}
  finally{if(generation===cameraGeneration){cameraPending=false;$('#camera-toggle').disabled=false;updateDock();}}
 }
-function cameraStop(){++cameraGeneration;cameraPending=false;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;$('#video').hidden=true;$('#hand-overlay').hidden=true;$('#camera-placeholder').hidden=false;$('#camera-state').textContent='카메라 꺼짐';$('#camera-toggle').textContent='카메라 켜기';$('#camera-toggle').disabled=false;$('#model-cursor').hidden=true;gestures.reset();updateDock();}
+function cameraStop(){++cameraGeneration;cameraPending=false;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;$('#video').hidden=true;$('#hand-overlay').hidden=true;$('#camera-placeholder').hidden=false;$('#camera-state').textContent='카메라 꺼짐';$('#camera-toggle').textContent='카메라 켜기';$('#camera-toggle').disabled=false;$('#model-cursor').hidden=true;gestures.reset();targetDwell.reset();updateDock();}
 function startMic(){
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){say('이 브라우저는 음성 입력을 지원하지 않아요. 아래 입력창으로 동일하게 진행할 수 있어요.');return;}
  state.mic=true;$('#mic-toggle').textContent='음성 끄기';$('#mic-toggle').setAttribute('aria-pressed','true');updateDock();
@@ -175,13 +179,13 @@ $('#stock-list').addEventListener('input',e=>{if(e.target.matches('[data-stock]'
 document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el||el.disabled)return;if(el.dataset.alternative!==undefined){previewAlternative(Number(el.dataset.alternative));return;}if(el.dataset.choose)choose(el.dataset.choose);if(el.dataset.part)selectTarget(el.dataset.part);if(el.dataset.edit)modify(el.dataset.edit,el.dataset.target);if(el.dataset.view)setView(el.dataset.view);if(el.id==='apply-change')applyChange();if(el.id==='cancel-change')cancel();});
 $('#other-candidates').onclick=()=>{if(state.phase==='build'){say('먼저 전체 모델로 돌아간 뒤 다른 작품을 선택해주세요.');return;}recommend();};
 $('#undo').onclick=undo;$('#start-build').onclick=startBuild;$('#previous').onclick=()=>moveStep(-1);$('#next').onclick=()=>moveStep(1);$('#return-design').onclick=()=>{state.phase='edit';state.completed=false;state.mode='control';state.pose.exploded=0;update();say('전체 모델로 돌아왔어요. 원하는 부분을 바꿀 수 있어요.');};
-$('#reset-view').onclick=()=>{state.pose=defaultPose();gestures.reset();update();};$('#explode').oninput=e=>{state.pose.exploded=Number(e.target.value)/100;if(state.pose.exploded&&state.pose.view==='top')state.pose.view='free';update();};$('#collapse').onclick=()=>{state.pose.exploded=0;update();};$('#zoom-in').onclick=()=>{state.pose.zoom=clamp(state.pose.zoom+.1,.6,1.6);paint();};$('#zoom-out').onclick=()=>{state.pose.zoom=clamp(state.pose.zoom-.1,.6,1.6);paint();};
+$('#reset-view').onclick=()=>{state.pose=defaultPose();gestures.reset();targetDwell.reset();update();};$('#explode').oninput=e=>{state.pose.exploded=Number(e.target.value)/100;if(state.pose.exploded&&state.pose.view==='top')state.pose.view='free';update();};$('#collapse').onclick=()=>{state.pose.exploded=0;update();};$('#zoom-in').onclick=()=>{state.pose.zoom=clamp(state.pose.zoom+.1,.6,1.6);paint();};$('#zoom-out').onclick=()=>{state.pose.zoom=clamp(state.pose.zoom-.1,.6,1.6);paint();};
 $('#camera-toggle').onclick=()=>stream?cameraStop():cameraStart();$('#toggle-control').onclick=()=>setMode(state.mode==='control'?'assembly':'control');$('#mic-toggle').onclick=()=>state.mic?stopMic():startMic();$('#sound').onchange=e=>{state.sound=e.target.checked;if(!state.sound){++voiceGeneration;speechSynthesis?.cancel();speaking=false;}};$('#command-form').onsubmit=e=>{e.preventDefault();command($('#command').value);$('#command').value='';};
-const canvas=$('#creative-model');canvas.addEventListener('pointerdown',e=>{if(state.paused||!state.config||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:state.pose.angle,pitch:state.pose.pitch,moved:false};canvas.setPointerCapture(e.pointerId);gestures.reset();});
+const canvas=$('#creative-model');canvas.addEventListener('pointerdown',e=>{if(state.paused||!state.config||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:state.pose.angle,pitch:state.pose.pitch,moved:false};canvas.setPointerCapture(e.pointerId);gestures.reset();targetDwell.reset();});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){state.pose.angle=drag.angle+dx*.012;state.pose.pitch=clamp(drag.pitch+dy*.009,-1.45,1.48);state.pose.view='free';paint();}});
 canvas.addEventListener('pointerup',e=>{if(!drag)return;const click=!drag.moved;drag=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);if(click&&state.phase==='edit'){const r=canvas.getBoundingClientRect(),target=model?.pick((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(target)selectTarget(target);}update();});canvas.addEventListener('pointercancel',()=>drag=null);
 canvas.addEventListener('keydown',e=>{if(state.paused)return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();state.pose.view='free';state.pose.angle+=e.key==='ArrowLeft'?-.12:e.key==='ArrowRight'?.12:0;state.pose.pitch=clamp(state.pose.pitch+(e.key==='ArrowUp'?.08:e.key==='ArrowDown'?-.08:0),-1.45,1.48);update();});
-$('#scope').onclick=()=>{$('#dialog-title').textContent='내 블록으로 자유 창작';$('#dialog-body').innerHTML='<ol><li>실제로 보유한 부품 수량을 직접 확인해요.</li><li>자동차 후보를 골라 손동작으로 돌려봐요.</li><li>검지를 카메라에 보여 모델 위 커서로 부분을 가리키고 “여기를 더 길게 해줘”라고 말해요. 음성과 가리키기는 어느 순서로 해도 돼요.</li><li>변경 전후와 부품 차이를 확인한 뒤 “적용해”라고 말해요.</li><li>“조립 시작”으로 단계별 연결 안내를 따라가요. 조립 중에는 “모델 돌릴게”로 회전을 켜고 “조립할게”로 잠가요.</li></ol><p>손가락은 화면의 3D 부분을 지정하는 커서로 사용해요. 카메라가 실물 부품을 자동 식별하지 않아요. 조립안은 미리 작성한 자동차와 길이·지붕 조합이며, 임의의 AI 생성이나 실물 조립 검증 결과가 아닙니다. 부품 규격과 연결은 실물로 확인해주세요.</p><p>카메라 영상·진행 기록은 서버에 저장하지 않아요. 음성은 브라우저 제공 인식 서비스를 사용해요. 인식이 어려우면 버튼과 입력창으로 같은 기능을 사용할 수 있어요.</p>';$('#dialog').showModal();gestures.reset();};$('#close-dialog').onclick=()=>$('#dialog').close();
-document.addEventListener('visibilitychange',()=>{gestures.reset();$('#model-cursor').hidden=true;if(document.hidden){clearTimeout(restartTimer);if(recognition){recognition.onend=null;recognition.abort();recognition=null;}speechSynthesis?.cancel();speaking=false;}else if(state.mic){state.mic=false;startMic();}});
+$('#scope').onclick=()=>{$('#dialog-title').textContent='내 블록으로 자유 창작';$('#dialog-body').innerHTML='<ol><li>실제로 보유한 부품 수량을 직접 확인해요.</li><li>자동차 후보를 골라 손동작으로 돌려봐요.</li><li>검지를 카메라에 보여 모델 위 커서로 부분을 가리키고 “여기를 더 길게 해줘”라고 말해요. 음성과 가리키기는 어느 순서로 해도 돼요.</li><li>변경 전후와 부품 차이를 확인한 뒤 “적용해”라고 말해요.</li><li>“조립 시작”으로 단계별 연결 안내를 따라가요. 조립 중에는 “모델 돌릴게”로 회전을 켜고 “조립할게”로 잠가요.</li></ol><p>손가락은 화면의 3D 부분을 지정하는 커서로 사용해요. 카메라가 실물 부품을 자동 식별하지 않아요. 조립안은 미리 작성한 자동차와 길이·지붕 조합이며, 임의의 AI 생성이나 실물 조립 검증 결과가 아닙니다. 부품 규격과 연결은 실물로 확인해주세요.</p><p>카메라 영상·진행 기록은 서버에 저장하지 않아요. 음성은 브라우저 제공 인식 서비스를 사용해요. 인식이 어려우면 버튼과 입력창으로 같은 기능을 사용할 수 있어요.</p>';$('#dialog').showModal();gestures.reset();targetDwell.reset();};$('#close-dialog').onclick=()=>$('#dialog').close();
+document.addEventListener('visibilitychange',()=>{gestures.reset();targetDwell.reset();$('#model-cursor').hidden=true;if(document.hidden){clearTimeout(restartTimer);if(recognition){recognition.onend=null;recognition.abort();recognition=null;}speechSynthesis?.cancel();speaking=false;}else if(state.mic){state.mic=false;startMic();}});
 window.addEventListener('pagehide',()=>{cameraStop();stopMic();service.dispose();candidateModels.forEach(m=>m.dispose());model?.dispose();speechSynthesis?.cancel();});
 stockView();phases();updateDock();

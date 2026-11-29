@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5974ff"><title>BLOCK MATE · 내 블록으로 자유 창작</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./mode1.css?v=2"><link rel="stylesheet" href="./mode2.css?v=1"><link rel="stylesheet" href="./handsfree.css?v=1"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5974ff"><title>BLOCK MATE · 내 블록으로 자유 창작</title><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./mode1.css?v=2"><link rel="stylesheet" href="./mode2.css?v=1"><link rel="stylesheet" href="./handsfree.css?v=2"></head>
 <body>
 <a class="skip-link" href="#main">본문으로 이동</a>
 <header class="site-header"><a class="brand" href="./index.html">BLOCK MATE</a><nav><a href="./import-set.html">조립 가이드</a><a href="./mode2.html" aria-current="page">자유 창작</a></nav><button id="scope" class="quiet">사용 방법</button></header>
@@ -17,10 +17,10 @@
   </div>
  </section>
  <section class="input-grid">
-  <article class="panel camera-panel"><div class="panel-heading"><h2>손으로 돌리고, 가리키기</h2><span id="camera-state">카메라 꺼짐</span></div><div class="creative-camera"><video id="video" autoplay muted playsinline hidden></video><canvas id="hand-overlay" aria-label="손 인식 결과" hidden></canvas><div id="camera-placeholder"><span>✋</span><strong>손동작으로 모델을 살펴보세요.</strong><p>검지로 가리켜 부분 선택<br>엄지와 검지를 집어 움직이면 회전</p></div></div><div class="camera-controls"><button id="camera-toggle" class="secondary">카메라 켜기</button><button id="toggle-control" class="secondary" disabled>모델 조작 켜기</button></div><p id="hand-status" role="status">카메라를 켜면 손 인식을 준비해요. 모델은 화면에서도 조작할 수 있어요.</p></article>
+  <article class="panel camera-panel"><div class="panel-heading"><h2>손으로 돌리고, 가리키기</h2><span id="camera-state">카메라 꺼짐</span></div><div class="creative-camera"><video id="video" autoplay muted playsinline hidden></video><canvas id="hand-overlay" aria-label="손 인식 결과" hidden></canvas><div id="camera-placeholder"><span>✋</span><strong>손동작으로 모델을 살펴보세요.</strong><p>검지로 가리켜 부분 선택<br>엄지와 검지를 집어 움직이면 회전</p></div></div><div class="camera-controls"><button id="camera-toggle" class="secondary">카메라 켜기</button><button id="toggle-control" class="secondary" disabled>모델 조작 켜기</button></div><div id="gesture-feedback"><p id="hand-status" role="status">카메라를 켜면 손 인식을 준비해요. 모델은 화면에서도 조작할 수 있어요.</p></div></article>
   <article class="assistant creative-assistant"><div class="assistant-main"><span class="assistant-symbol">B</span><div><div class="assistant-label">BLOCK MATE <span id="speech-status">음성 꺼짐</span></div><p id="feedback" role="status" aria-live="polite">보유한 블록의 수량을 확인한 뒤, 만들고 싶은 자동차를 말해주세요.</p></div><button id="mic-toggle" class="secondary" aria-pressed="false">음성 켜기</button></div><div class="heard-line"><span>들은 말</span><span id="heard">아직 없어요</span></div><form id="command-form"><label for="command" class="sr-only">질문 또는 명령 입력</label><input id="command" placeholder="예: 차체를 길게 해줘 / 여기 지붕을 빼줘" maxlength="160"><button class="primary">전달하기</button></form><label class="checkbox"><input type="checkbox" id="sound">음성으로 답변 듣기</label><details class="voice-help"><summary>사용할 수 있는 음성 명령</summary><p>“작품 추천해줘”, “차체를 길게 해줘”, “지붕을 빼줘”, “적용해”, “취소”, “모델 돌릴게”, “조립할게”, “위에서 보여줘”, “분해해서 보여줘”, “조립 시작”, “연결했어”, “음성 꺼”</p></details></article>
  </section>
  <footer><span>BLOCK MATE · 내 블록으로 자유 창작</span><span>부품 자동 식별·임의의 작품 생성은 포함하지 않아요.</span></footer>
 </main><dialog id="dialog"><div class="dialog-heading"><h2 id="dialog-title">사용 방법</h2><button id="close-dialog" aria-label="닫기">×</button></div><div class="dialog-body" id="dialog-body"></div></dialog>
-<script type="module" src="./mode2.js?v=2"></script>
+<script type="module" src="./mode2.js?v=3"></script>
 </body></html>

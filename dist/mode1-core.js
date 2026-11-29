@@ -32,16 +32,34 @@ export function parseGuideCommand(value){
  if(/다시읽|읽어|설명해/.test(s))return 'explain';
  return 'unknown';
 }
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z===undefined||b.z===undefined?0:(a.z-b.z)*.3);
-function jointAngle(a,b,c){const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y];return Math.acos(clamp((u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)||1),-1,1))*180/Math.PI;}
-export function handFeatures(points,wasPinching=false){
+// MediaPipe x/y use different image dimensions. Measure gestures in image-height units.
+const dist=(a,b,aspect=1)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
+function jointAngle(a,b,c,aspect=1){const u=[(a.x-b.x)*aspect,a.y-b.y],v=[(c.x-b.x)*aspect,c.y-b.y];return Math.acos(clamp((u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)||1),-1,1))*180/Math.PI;}
+export function handFeatures(points,wasPinching=false,aspect=1){
  if(!points||points.length!==21||points.some(p=>![p.x,p.y].every(Number.isFinite)))return null;
- const palm=Math.max(.025,dist(points[0],points[9]));
- const pinchRatio=dist(points[4],points[8])/palm;
- const pinching=pinchRatio<(wasPinching?.42:.28);
- const indexExtended=jointAngle(points[5],points[6],points[8])>150&&dist(points[8],points[0])>dist(points[6],points[0])*1.10;
- const othersFolded=[12,16,20].filter(t=>dist(points[t],points[0])<dist(points[t-2],points[0])*1.15).length>=2;
- return {pinching,pointing:indexExtended&&othersFolded&&!pinching,center:{x:(points[4].x+points[8].x)/2,y:(points[4].y+points[8].y)/2},tip:points[8],palm};
+ const palm=Math.max(.025,dist(points[0],points[9],aspect),dist(points[5],points[17],aspect));
+ // Use visible fingertip distance, not unstable inferred depth when the fingers overlap.
+ const pinchRatio=dist(points[4],points[8],aspect)/palm;
+ const pinching=pinchRatio<(wasPinching?.56:.40);
+ const extended=t=>jointAngle(points[t-3],points[t-2],points[t],aspect)>135&&dist(points[t],points[0],aspect)>dist(points[t-2],points[0],aspect)*1.06;
+ const indexExtended=jointAngle(points[5],points[6],points[8],aspect)>132&&dist(points[8],points[0],aspect)>dist(points[6],points[0],aspect)*1.04;
+ const othersRelaxed=[12,16,20].filter(t=>!extended(t)).length>=2;
+ return {pinching,pinchRatio,nearPinch:pinchRatio<.85,pointing:indexExtended&&othersRelaxed&&!pinching,
+  center:{x:(points[4].x+points[8].x)/2,y:(points[4].y+points[8].y)/2},tip:points[8],wrist:points[0],palm};
+}
+// Brief tracking gaps preserve accumulated dwell, but never count as visible dwell time.
+export class TargetDwell{
+ constructor(){this.reset();}
+ reset(){this.id=null;this.elapsed=0;this.lastSeen=null;this.lastUpdate=null;this.latched=false;}
+ update(id,now){
+  if(this.lastSeen!==null&&now-this.lastSeen>180)this.reset();
+  if(!id){this.lastUpdate=null;return {progress:this.elapsed/700};}
+  if(id!==this.id){this.reset();this.id=id;}
+  if(this.lastUpdate!==null)this.elapsed=Math.min(700,this.elapsed+Math.max(0,now-this.lastUpdate));
+  this.lastSeen=now;this.lastUpdate=now;
+  const selected=this.elapsed>=700&&!this.latched;if(selected)this.latched=true;
+  return {progress:this.elapsed/700,selected};
+ }
 }
 export function zoneAtPoint(point,zones){
  const hits=zones.filter(z=>point.x>=z.x&&point.x<=z.x+z.w&&point.y>=z.y&&point.y<=z.y+z.h);
@@ -56,36 +74,50 @@ export function screenToVideo(x,y,r,mirror){
  const u=(x-r.x)/r.w;return {x:mirror?1-u:u,y:(y-r.y)/r.h};
 }
 export class GestureController{
- constructor(){this.previous=[];this.baseline=null;this.hoverId=null;this.hoverSince=0;this.latchedZone=null;this.lastPointTime=0;this.pinchFrames=0;}
- reset(){this.previous=[];this.baseline=null;this.pinchFrames=0;this.hoverId=null;this.hoverSince=0;this.latchedZone=null;}
- update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false}={}){
-  const sorted=[...landmarks].sort((a,b)=>a[0].x-b[0].x);
-  const hands=sorted.map((p,i)=>handFeatures(p,this.previous[i]?.pinching)).filter(Boolean);this.previous=hands;
-  if(blocked){this.baseline=null;this.hoverId=null;return {hands,status:'paused'};}
-  if(!hands.length){this.baseline=null;this.pinchFrames=0;this.hoverId=null;this.latchedZone=null;return {hands,status:'lost'};}
+ constructor(){this.reset();}
+ reset(){this.previous=[];this.baseline=null;this.candidate=null;this.candidateSince=0;this.lastTime=null;this.nextId=0;this.dwell=new TargetDwell();}
+ update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1}={}){
+  const gap=this.lastTime===null?0:now-this.lastTime;
+  if(gap>250){this.previous=[];this.baseline=null;this.candidate=null;}
+  const available=[...this.previous],hands=[];
+  for(const points of landmarks){
+   if(!handFeatures(points,false,aspect))continue;
+   const nearest=available.reduce((best,h)=>!best||dist(points[0],h.wrist,aspect)<dist(points[0],best.wrist,aspect)?h:best,null);
+   const previous=nearest&&dist(points[0],nearest.wrist,aspect)<.45?nearest:null;
+   if(previous)available.splice(available.indexOf(previous),1);
+   const hand=handFeatures(points,previous?.pinching,aspect);hand.id=previous?.id??++this.nextId;
+   // Small, time-based smoothing removes landmark jitter without making the pointer sluggish.
+   const alpha=1-Math.exp(-Math.max(1,gap)/45);
+   if(previous&&gap>0){for(const key of ['center','tip'])hand[key]={x:previous[key].x+(hand[key].x-previous[key].x)*alpha,y:previous[key].y+(hand[key].y-previous[key].y)*alpha};}
+   hands.push(hand);
+  }
+  this.lastTime=now;
+  if(hands.length)this.previous=hands;else this.previous=[];
+  if(blocked){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,status:'paused'};}
+  if(!hands.length){this.baseline=null;this.candidate=null;this.dwell.update(null,now);return {hands,status:'lost'};}
   if(mode==='control'){
-   this.hoverId=null;const pinches=hands.filter(h=>h.pinching);this.pinchFrames=pinches.length?this.pinchFrames+1:0;
+   this.dwell.reset();const pinches=hands.filter(h=>h.pinching).sort((a,b)=>a.id-b.id);
    const kind=pinches.length>=2?'explode':pinches.length===1?'rotate':'idle';
-   if(kind==='idle'||this.pinchFrames<3){this.baseline=null;return {hands,status:kind==='idle'?'control-ready':'pinch-start'};}
+   const key=kind+':'+pinches.map(h=>h.id).join(',');
+   if(key!==this.candidate){this.candidate=key;this.candidateSince=now;this.baseline=null;}
+   const activation=clamp((now-this.candidateSince)/100,0,1);
+   if(kind==='idle'||activation<1)return {hands,activation,status:kind==='idle'?'control-ready':'pinch-start'};
    if(kind==='rotate'){
     const p={x:mirror?1-pinches[0].center.x:pinches[0].center.x,y:pinches[0].center.y};
     if(this.baseline?.kind!=='rotate'){this.baseline={kind,p,angle,pitch};return {hands,status:'rotate'};}
     const dx=p.x-this.baseline.p.x,dy=p.y-this.baseline.p.y;
-    return {hands,status:'rotate',pose:{angle:this.baseline.angle+(Math.abs(dx)>.004?dx*5:0),pitch:clamp(this.baseline.pitch+(Math.abs(dy)>.004?dy*2.1:0),-1.45,1.48),view:'free'}};
+    return {hands,status:'rotate',pose:{angle:this.baseline.angle+(Math.abs(dx)>.0025?dx*5:0),pitch:clamp(this.baseline.pitch+(Math.abs(dy)>.0025?dy*2.1:0),-1.45,1.48),view:'free'}};
    }
-   const d=dist(pinches[0].center,pinches[1].center);
+   const d=dist(pinches[0].center,pinches[1].center,aspect);
    if(this.baseline?.kind!=='explode'){this.baseline={kind,d,exploded};return {hands,status:'explode'};}
    return {hands,status:'explode',pose:{exploded:clamp(this.baseline.exploded+(d-this.baseline.d)*3.2,0,1)}};
   }
-  this.baseline=null;this.pinchFrames=0;
+  this.baseline=null;this.candidate=null;
   const pointers=hands.filter(h=>h.pointing);
-  // Two competing pointers are intentionally not resolved by guessing.
-  if(pointers.length!==1){this.hoverId=null;this.latchedZone=null;return {hands,status:'assembly'};}
+  if(pointers.length!==1){this.dwell.update(null,now);return {hands,status:pointers.length>1?'many-pointers':'assembly'};}
   const point=pointers[0].tip,zone=zoneAtPoint(point,zones);
-  if(!zone){this.hoverId=null;this.latchedZone=null;return {hands,point,status:zones.length?'point-outside':'no-zones'};}
-  if(this.hoverId!==zone.id){this.hoverId=zone.id;this.hoverSince=now;}
-  const progress=clamp((now-this.hoverSince)/700,0,1);
-  if(progress>=1&&this.latchedZone!==zone.id){this.latchedZone=zone.id;return {hands,point,zone,progress,selected:zone,status:'selected'};}
-  return {hands,point,zone,progress,status:'pointing'};
+  if(!zone){this.dwell.update(null,now);return {hands,point,status:zones.length?'point-outside':'no-zones'};}
+  const dwell=this.dwell.update(zone.id,now);
+  return {hands,point,zone,progress:dwell.progress,...(dwell.selected?{selected:zone}:{}),status:dwell.selected?'selected':'pointing'};
  }
 }
