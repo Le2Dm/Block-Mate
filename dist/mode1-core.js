@@ -1,3 +1,4 @@
+import {OneEuroPointFilter} from './one-euro-filter.js';
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export const PRACTICE_STEPS=[
  {title:'긴 블록을 바닥에 놓아요',part:'brick4',qty:1,text:'2 × 4 블록의 돌기가 위를 향하도록 가로로 놓아주세요.',view:'top',why:'바닥에 있는 돌기 여덟 개가 다음 부품을 연결할 기준이에요.'},
@@ -86,9 +87,10 @@ export class GestureController{
    const previous=nearest&&dist(points[0],nearest.wrist,aspect)<.45?nearest:null;
    if(previous)available.splice(available.indexOf(previous),1);
    const hand=handFeatures(points,previous?.pinching,aspect);hand.id=previous?.id??++this.nextId;
-   // Small, time-based smoothing removes landmark jitter without making the pointer sluggish.
-   const alpha=1-Math.exp(-Math.max(1,gap)/45);
-   if(previous&&gap>0){for(const key of ['center','tip'])hand[key]={x:previous[key].x+(hand[key].x-previous[key].x)*alpha,y:previous[key].y+(hand[key].y-previous[key].y)*alpha};}
+   // Classify the raw pose above so releasing a pinch never waits for a filter.
+   // Each tracked hand/point owns its filter: no shared history across hands or reacquisition.
+   hand.filters=previous?.filters||{center:new OneEuroPointFilter(),tip:new OneEuroPointFilter()};
+   for(const key of ['center','tip'])hand[key]=hand.filters[key].update(hand[key],now,aspect);
    hands.push(hand);
   }
   this.lastTime=now;

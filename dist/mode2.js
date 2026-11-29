@@ -3,7 +3,7 @@ import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandida
 import {createInputDock} from './handsfree-ui.js';
 import {CreativeModel} from './create-3d.js';
 import {HandService} from './hand-service.js';
-import {GestureController,TargetDwell,containedVideoRect,clamp} from './mode1-core.js?v=7';
+import {GestureController,TargetDwell,containedVideoRect,clamp} from './mode1-core.js?v=8';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultPose=()=>({angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1});
