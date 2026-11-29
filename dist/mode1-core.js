@@ -9,16 +9,20 @@ export const PRACTICE_STEPS=[
 export function parseGuideCommand(value){
  const s=String(value||'').replace(/\s+/g,'');
  if(/음성꺼|음성끄|마이크꺼|듣기종료/.test(s))return 'mic-off';
+ if(/잠깐|잠시멈|일시정지/.test(s))return 'pause';
+ if(/계속할|다시계속|이어할|다시진행/.test(s))return 'resume';
+ if(/잘모르|헷갈|다른부품|다시확인/.test(s))return 'identify';
  if(/닫|취소/.test(s))return 'cancel';
  if(/처음부터|다시시작|초기화/.test(s))return 'restart';
  if(/이전|앞단계|뒤로/.test(s))return 'previous';
- if(/다음|연결했|끼웠|조립했|완료/.test(s))return 'next';
- if(/다시조립|조립모드|조립할게|조작끝|조작종료|조작멈춰|그만/.test(s))return 'assembly';
- if(/가이드조작|조작모드|조작시작|가이드보기/.test(s))return 'control';
+ if(/다음|다했|연결했|끼웠|조립했|완료/.test(s))return 'next';
+ if(/다시조립|조립모드|조립할게|조작끝|조작종료|조작멈춰|돌리지마|회전하지마|그만/.test(s))return 'assembly';
+ if(/모델돌|회전할|가이드조작|조작모드|조작시작|가이드보기/.test(s))return 'control';
  if(/합쳐|모아|원래구조|분해하지마/.test(s))return 'collapse';
  if(/분해|벌려|펼쳐|안쪽|내부/.test(s))return 'explode';
  if(/윗면|위에서|위쪽에서/.test(s))return 'top';
  if(/정면|앞에서|앞쪽에서/.test(s))return 'front';
+ if(/뒷면|뒤에서|뒤쪽에서/.test(s))return 'back';
  if(/측면|옆면|옆에서/.test(s))return 'side';
  if(/자유회전|입체|기본시점|전체모양/.test(s))return 'free';
  if(/크게|확대/.test(s))return 'zoom-in';

@@ -135,7 +135,7 @@ class GuideRenderer{
   }
   if(bounds.isEmpty())return;
   const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());let yaw=angle,elevation=pitch;
-  if(view==='front'){yaw=0;elevation=0;}if(view==='side'){yaw=Math.PI/2;elevation=0;}if(view==='top'){yaw=0;elevation=Math.PI/2;}
+  if(view==='front'){yaw=0;elevation=0;}if(view==='back'){yaw=Math.PI;elevation=.12;}if(view==='side'){yaw=Math.PI/2;elevation=0;}if(view==='top'){yaw=0;elevation=Math.PI/2;}
   const radius=Math.max(1.2,size.length()/2),aspect=rect.width/rect.height,half=radius*Math.max(1,1/aspect)*1.04/clamp(zoom,.6,1.55);
   this.camera.left=-half*aspect;this.camera.right=half*aspect;this.camera.top=half;this.camera.bottom=-half;this.camera.near=.1;this.camera.far=radius*12+100;
   const distance=radius*4+10;this.camera.position.set(center.x+Math.cos(yaw)*Math.cos(elevation)*distance,center.y+Math.sin(elevation)*distance,center.z+Math.sin(yaw)*Math.cos(elevation)*distance);this.camera.up.set(0,1,0);if(view==='top')this.camera.up.set(-1,0,0);this.camera.lookAt(center);this.camera.updateProjectionMatrix();

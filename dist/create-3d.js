@@ -35,7 +35,7 @@ export class CreativeModel{
   const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||bounds.isEmpty())return;
   this.selectionBox.visible=!selectedBounds.isEmpty();if(this.selectionBox.visible)this.selectionBox.box.copy(selectedBounds).expandByScalar(.05);
   const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());let yaw=pose.angle,elev=pose.pitch;
-  if(pose.view==='front'){yaw=0;elev=.05;}if(pose.view==='side'){yaw=Math.PI/2;elev=.08;}if(pose.view==='top'){yaw=0;elev=Math.PI/2;}
+  if(pose.view==='front'){yaw=0;elev=.05;}if(pose.view==='back'){yaw=Math.PI;elev=.12;}if(pose.view==='side'){yaw=Math.PI/2;elev=.08;}if(pose.view==='top'){yaw=0;elev=Math.PI/2;}
   const aspect=rect.width/rect.height,radius=Math.max(3,size.length()/2),half=radius*1.18*Math.max(1,1/aspect)/(pose.zoom||1);
   Object.assign(this.camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half,near:.1,far:200});this.camera.position.set(center.x+Math.cos(yaw)*Math.cos(elev)*30,center.y+Math.sin(elev)*30,center.z+Math.sin(yaw)*Math.cos(elev)*30);this.camera.up.set(pose.view==='top'?-1:0,pose.view==='top'?0:1,0);this.camera.lookAt(center);this.camera.updateProjectionMatrix();
   this.renderer.setSize(rect.width,rect.height,false);this.renderer.render(this.scene,this.camera);this.scene.updateMatrixWorld(true);this.canvas.dataset.pieces=String(visible);this.canvas.dataset.renderer='webgl';this.canvas.setAttribute('aria-label',`자동차 3D 모델, ${visible}개 부품. ${selected?GROUPS[selected]+' 선택됨. ':''}드래그로 회전하고 부분을 눌러 선택하세요.`);
