@@ -14,8 +14,8 @@ export function parseSetInput(value) {
   return {ok:false,reason:'not-instructions'};
 }
 export const IMPORT_ERRORS={
-  invalid:'QR을 확인하지 못했어요. 설명서의 QR이 선명하게 보이도록 다시 찍어주세요.',
-  'not-lego':'조립 설명서와 관련 없는 QR이에요. 설명서의 QR을 다시 찍어주세요.',
-  survey:'설문용 QR을 찍었어요. 조립 안내를 시작하려면 설명서의 QR을 찍어주세요.',
-  'not-instructions':'조립 설명서 QR이 아니에요. 설명서의 QR을 다시 찍어주세요.',
+  invalid:'설명서를 찾지 못했어요. 세트 번호 5자리를 입력하거나 설명서의 QR을 다시 찍으세요.',
+  'not-lego':'조립 설명서 QR이 아니에요. 설명서에 있는 LEGO Builder QR을 찍으세요.',
+  survey:'설문 참여용 QR이에요. 조립하려면 LEGO Builder 아이콘 옆의 설명서 QR을 찍으세요.',
+  'not-instructions':'설명서로 연결되는 QR이 아니에요. LEGO Builder 아이콘 옆의 QR을 찍으세요.',
 };

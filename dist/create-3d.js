@@ -5,9 +5,9 @@ import {pieces,GROUPS} from './create-core.js';
 export class CreativeModel{
  constructor(canvas){
   this.canvas=canvas;this.scene=new THREE.Scene();this.root=new THREE.Group();this.scene.add(this.root);this.camera=new THREE.OrthographicCamera();
-  this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.setClearColor('#f6f8fc',1);this.renderer.outputColorSpace=THREE.SRGBColorSpace;
+  this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.setClearColor('#f5f5f5',1);this.renderer.outputColorSpace=THREE.SRGBColorSpace;
   this.scene.add(new THREE.HemisphereLight('#ffffff','#b1bdd3',2.5));const light=new THREE.DirectionalLight('#ffffff',3);light.position.set(-4,12,9);this.scene.add(light);const fill=new THREE.DirectionalLight('#d3dcff',1.5);fill.position.set(8,5,-8);this.scene.add(fill);
-  const grid=new THREE.GridHelper(18,18,'#dbe1ed','#e8ecf4');grid.position.y=-.7;this.scene.add(grid);this.selectionBox=new THREE.Box3Helper(new THREE.Box3(),'#5974ff');this.selectionBox.visible=false;this.scene.add(this.selectionBox);this.ray=new THREE.Raycaster();this.meshes=[];
+  const grid=new THREE.GridHelper(18,18,'#dedede','#ebebeb');grid.position.y=-.7;this.scene.add(grid);this.selectionBox=new THREE.Box3Helper(new THREE.Box3(),'#005ad2');this.selectionBox.visible=false;this.scene.add(this.selectionBox);this.ray=new THREE.Raycaster();this.meshes=[];
   this.observer=new ResizeObserver(()=>{if(this.options)this.render(this.options);});this.observer.observe(canvas);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;canvas.dispatchEvent(new CustomEvent('model-error'));});
   canvas.addEventListener('webglcontextrestored',()=>{this.lost=false;if(this.options)this.render(this.options);});

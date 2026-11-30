@@ -98,7 +98,7 @@ class GuideRenderer{
   this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));this.renderer.setClearColor('#f7f9fc',1);this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.24;
   this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;
   this.scene.add(new THREE.HemisphereLight('#ffffff','#a6b2c6',2.4));const key=new THREE.DirectionalLight('#fff7ed',3.1);key.position.set(8,15,11);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-15;key.shadow.camera.right=15;key.shadow.camera.top=15;key.shadow.camera.bottom=-15;key.shadow.bias=-.00025;this.scene.add(key);const fill=new THREE.DirectionalLight('#d2e7ff',1.8);fill.position.set(-10,7,-8);this.scene.add(fill);
-  this.floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.ShadowMaterial({opacity:.10}));this.floor.rotation.x=-Math.PI/2;this.floor.receiveShadow=true;this.scene.add(this.floor);this.grid=new THREE.GridHelper(20,20,'#e1e6ef','#e9edf4');this.scene.add(this.grid);
+  this.floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.ShadowMaterial({opacity:.10}));this.floor.rotation.x=-Math.PI/2;this.floor.receiveShadow=true;this.scene.add(this.floor);this.grid=new THREE.GridHelper(20,20,'#dedede','#ebebeb');this.scene.add(this.grid);
   this.logo=logoTexture();this.contextLost=false;
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;canvas.dispatchEvent(new CustomEvent('guide-render-error',{detail:'3D 화면 연결이 끊겼어요. 페이지를 새로고침하거나 공식 설명서로 이어갈 수 있어요.'}));});
   canvas.addEventListener('webglcontextrestored',()=>{this.contextLost=false;if(this.lastOptions)this.render(this.lastOptions);canvas.dispatchEvent(new CustomEvent('guide-render-ready'));});
@@ -117,7 +117,8 @@ class GuideRenderer{
  }
  render(options={}){
   this.lastOptions=options;if(this.contextLost)return;
-  const {type='firetruck',step=0,angle=-.7,pitch=.48,view='free',exploded=0,zoom=1,highlight=true,focusPart=null,animation=1}=options;
+  const {type='firetruck',step=0,angle=-.7,pitch=.48,view='free',exploded=0,zoom=1,highlight=true,focusPart=null,animation=1,background='#f5f5f5',showGrid=true}=options;
+  this.renderer.setClearColor(background,1);this.grid.visible=showGrid;
   this.prepare(type);const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
   const definitions=type==='firetruck'?getAssemblyState(step):[...this.parts.values()].map(p=>({...p.definition,visible:p.definition.step<=step,active:p.definition.step===step}));
   const byId=new Map(definitions.map(p=>[p.id,p]));const bounds=new THREE.Box3();let shown=0,activeCount=0;

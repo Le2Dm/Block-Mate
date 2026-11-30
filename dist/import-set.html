@@ -1,8 +1,38 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BLOCK MATE · 설명서 등록</title><meta name="description" content="LEGO Builder 설명서 QR로 소방차 60482의 조립 가이드를 시작하세요."><link rel="icon" href="./favicon.svg"><link rel="stylesheet" href="./mode1.css?v=2"><link rel="stylesheet" href="./set-guide.css?v=1"></head>
-<body><header class="site-header"><a href="./index.html" class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>BLOCK MATE</a><nav><span class="active">설명서 등록</span><a href="./index.html">전체 모드</a></nav><a class="text-link header-end" href="./mode1.html">기본 블록 연습</a></header>
-<main class="import-main"><section class="page-title"><div><span class="eyebrow">MODE 01 · YOUR INSTRUCTIONS</span><h1>내 설명서로 시작해요.</h1><p>설명서의 QR을 보여주세요.</p></div></section>
-<div class="import-grid"><section class="panel qr-panel"><div class="panel-heading"><h2>설명서 QR 읽기</h2><span>기기 안에서 처리</span></div><div class="qr-stage"><video id="qr-video" autoplay muted playsinline hidden aria-label="설명서 QR 촬영 화면"></video><div id="qr-placeholder"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M15 38V15h23M62 15h23v23M85 62v23H62M38 85H15V62" fill="none" stroke="currentColor" stroke-width="3"/><path d="M27 27h16v16H27zm30 0h16v16H57zM27 57h16v16H27zm30 0h7v7h-7zm10 10h7v7h-7z" fill="currentColor"/></svg><strong>설명서의 QR</strong><p>QR 전체가 화면에 들어오도록 보여주세요.</p></div><span class="qr-frame" aria-hidden="true"></span></div><div class="import-actions"><button id="scan-start" class="primary">카메라로 QR 읽기</button><button id="scan-stop" class="secondary" hidden>촬영 중지</button><button id="image-button" class="secondary">QR 사진 선택</button><input id="qr-file" type="file" accept="image/*" hidden></div><p id="scan-status" role="status" aria-live="polite" class="import-status">카메라를 켜거나, 찍어둔 QR 사진을 선택해주세요.</p><p class="privacy-note">영상과 사진은 서버에 전송하거나 저장하지 않아요.</p></section>
-<aside class="import-aside"><section id="set-result" class="panel set-result" hidden aria-label="확인한 세트"><img src="./assets/60482/page-60.webp" alt="60482 소방차 완성 모습"><div><span class="eyebrow">설명서 확인 완료</span><h2>시티 소방차</h2><p class="set-facts">60482 · 67개 부품 · 5세 이상</p><p>3D 모델로 부품과 연결 위치를 확인하고,<br>궁금한 점은 가리키며 질문해보세요.</p><a id="start-set" class="button-link primary" href="./mode1.html?set=60482">이 설명서로 조립 시작</a><a class="text-link" href="https://www.lego.com/en-us/service/building-instructions/60482" target="_blank" rel="noopener noreferrer">공식 설명서 확인</a></div></section>
-<section class="panel number-panel"><h2>QR 대신 번호로 찾기</h2><p>설명서 표지의 세트 번호를 입력해도 같아요.</p><form id="set-form"><label class="sr-only" for="set-input">세트 번호 또는 설명서 QR 주소</label><input id="set-input" maxlength="2048" autocomplete="off" placeholder="예: 60482 또는 QR 주소" required><button class="secondary">확인하기</button></form></section>
-<section id="import-note" class="import-note"><h2>이번에 사용할 설명서</h2><p><strong>60482 소방차</strong>를 지원해요. 공식 설명서 기반의 28단계를 3D로 안내해요.</p><p>모델을 회전하거나 분해도를 벌려 연결 구조를 확인해요. 부품번호 비교, 음성 질문과 가리키기도 사용할 수 있어요.</p></section></aside></div></main><script src="./vendor/jsqr/jsQR.js"></script><script type="module" src="./set-import.js?v=2"></script></body></html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BLOCK MATE · 설명서 찾기</title><meta name="description" content="LEGO Builder 설명서 QR로 소방차 60482의 조립 가이드를 시작하세요."><link rel="icon" href="./favicon.svg?v=2"><link rel="stylesheet" href="./mode1.css?v=2"><link rel="stylesheet" href="./set-guide.css?v=1"><link rel="stylesheet" href="./interface.css?v=3"><link rel="stylesheet" href="./lego-theme.css?v=3"><link rel="stylesheet" href="./site-footer.css?v=2"></head>
+<body data-screen="import"><header class="site-header"><a href="./index.html" class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>BLOCK MATE</a><nav><span class="active">설명서 찾기</span><a href="./index.html">홈으로</a></nav><a class="text-link header-end" href="./mode1.html">조립 연습</a></header>
+<main class="import-main"><section class="page-title"><div><span class="eyebrow">설명서 찾기</span><h1>설명서를 찾고,<br>조립을 시작하세요.</h1><p>설명서의 QR을 찍으면 3D 조립 안내가 열려요.</p></div></section>
+<div class="import-grid"><section class="panel qr-panel"><div class="panel-heading"><h2>설명서 QR 읽기</h2><span>사진은 기기에서 처리해요</span></div><div class="qr-stage"><video id="qr-video" autoplay muted playsinline hidden aria-label="설명서 QR 촬영 화면"></video><div id="qr-placeholder"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M15 38V15h23M62 15h23v23M85 62v23H62M38 85H15V62" fill="none" stroke="currentColor" stroke-width="3"/><path d="M27 27h16v16H27zm30 0h16v16H57zM27 57h16v16H27zm30 0h7v7h-7zm10 10h7v7h-7z" fill="currentColor"/></svg><strong>설명서의 QR</strong><p>QR 네 모서리가 모두 보이게 비춰 주세요.</p></div><span class="qr-frame" aria-hidden="true"></span></div><div class="import-actions"><button id="scan-start" class="primary">카메라로 QR 읽기</button><button id="scan-stop" class="secondary" hidden>촬영 중지</button><button id="image-button" class="secondary">QR 사진 선택</button><input id="qr-file" type="file" accept="image/*" hidden></div><p id="scan-status" role="status" aria-live="polite" class="import-status">카메라로 QR을 찍거나 저장한 사진을 선택하세요.</p><p class="privacy-note">영상과 사진은 서버에 전송하거나 저장하지 않아요.</p></section>
+<aside class="import-aside"><section id="set-result" class="panel set-result" hidden aria-label="확인한 세트"><img src="./assets/60482/page-60.webp" alt="60482 소방차 완성 모습"><div><span class="eyebrow">설명서 확인 완료</span><h2>시티 소방차</h2><p class="set-facts">60482 · 67개 부품 · 5세 이상</p><p>3D 모델을 돌려 연결할 곳을 찾아보세요.<br>부품이 헷갈리면 가리키며 질문하세요.</p><a id="start-set" class="button-link primary" href="./mode1.html?set=60482">이 세트 조립하기</a><a class="text-link" href="https://www.lego.com/en-us/service/building-instructions/60482" target="_blank" rel="noopener noreferrer">공식 설명서 보기</a></div></section>
+<section class="panel number-panel"><h2>세트 번호로 찾기</h2><p>설명서 표지의 세트 번호를 입력하세요.</p><form id="set-form"><label class="sr-only" for="set-input">세트 번호 또는 설명서 QR 주소</label><input id="set-input" maxlength="2048" autocomplete="off" placeholder="예: 60482 또는 QR 주소" required><button class="secondary">설명서 찾기</button></form></section>
+<details id="import-note" class="import-note"><summary>조립할 수 있는 세트</summary><p><strong>60482 소방차</strong>를 조립할 수 있어요. 28단계의 연결 구조를 3D로 살펴보세요.</p><p>모델을 돌리고 부품 사이를 벌려 연결 구조를 확인하세요. 부품번호를 비교하거나 가리키며 질문할 수 있어요.</p></details></aside></div></main>
+<footer class="site-footer" aria-label="사이트 안내">
+  <div class="footer-wrap">
+    <div class="footer-directory">
+      <div class="footer-intro">
+        <a class="footer-brand" href="./index.html" aria-label="BLOCK MATE 홈"><img src="./favicon.svg?v=2" width="48" height="48" alt=""><span>BLOCK MATE</span></a>
+        <p>돌려 보고, 질문하고,<br>나만의 작품을 만들어 보세요.</p>
+      </div>
+      <nav class="footer-column" aria-label="푸터 조립 메뉴">
+        <h2>조립 시작</h2>
+        <ul>
+          <li><a href="./import-set.html">설명서로 조립하기</a></li>
+          <li><a href="./mode2.html">자유롭게 만들기</a></li>
+          <li><a href="./mode1.html">기본 조립 연습하기</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-column" aria-label="푸터 이용 안내">
+        <h2>조립 도움말</h2>
+        <ul>
+          <li><a href="./import-set.html#import-note">조립할 수 있는 세트</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <p>BLOCK MATE · 멀티모달 인터페이스 디자인 프로젝트<br><span>LEGO의 공식 서비스가 아닙니다.</span></p>
+      <details class="footer-data"><summary>입력 데이터 안내</summary><p>카메라 영상과 QR 사진은 기기에서 처리하며 서버에 저장하지 않아요. 음성 인식은 브라우저에서 제공하는 서비스를 사용해요.</p></details>
+    </div>
+  </div>
+</footer>
+<script src="./vendor/jsqr/jsQR.js"></script><script type="module" src="./set-import.js?v=3"></script><script type="module" src="./site-footer.js?v=2"></script>
+</body></html>
