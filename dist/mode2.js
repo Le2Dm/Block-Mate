@@ -1,9 +1,9 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=2';
+import {updateGestureMeter} from './gesture-feedback.js?v=4';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
 import {createInputDock} from './handsfree-ui.js?v=4';
 import {CreativeModel} from './create-3d.js?v=2';
-import {HandService} from './hand-service.js?v=2';
-import {GestureController,TargetDwell,containedVideoRect,clamp} from './mode1-core.js?v=8';
+import {HandService} from './hand-service.js?v=3';
+import {GestureController,TargetDwell,containedVideoRect,clamp} from './mode1-core.js?v=11';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultPose=()=>({angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1});
@@ -139,13 +139,13 @@ function command(value,voice=false){
  }
 }
 // Hands act as a cursor on the 3D view. This does not identify a physical brick.
-function handsResult(landmarks,time){
+function handsResult(landmarks,time,tracking={}){
  if(document.hidden)return;
  const video=$('#video'),canvas=$('#hand-overlay'),rect=video.getBoundingClientRect();canvas.width=Math.max(1,Math.round(rect.width));canvas.height=Math.max(1,Math.round(rect.height));const ctx=canvas.getContext('2d'),r=containedVideoRect(canvas.width,canvas.height,video.videoWidth||640,video.videoHeight||480);
  for(const hand of landmarks){ctx.strokeStyle='#005ad2';ctx.lineWidth=2;for(const[a,b]of[[0,5],[5,9],[9,13],[13,17],[17,0],[5,6],[6,7],[7,8],[0,1],[1,2],[2,3],[3,4]]){ctx.beginPath();ctx.moveTo(r.x+(1-hand[a].x)*r.w,r.y+hand[a].y*r.h);ctx.lineTo(r.x+(1-hand[b].x)*r.w,r.y+hand[b].y*r.h);ctx.stroke();}}
  const cursor=$('#model-cursor');
  const blocked=state.paused||!state.config||!['edit','build'].includes(state.phase)||$('#dialog').open||!!drag;
- const result=gestures.update(landmarks,{mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked});
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked});
  const pointers=result.hands.filter(h=>h.pointing);
  if(result.pose){Object.assign(state.pose,result.pose);$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=Math.round(state.pose.exploded*100)+'%';paint();}
  let feedbackResult=result;

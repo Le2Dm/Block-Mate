@@ -2,6 +2,13 @@ export function gestureFeedback(result,{mode='assembly',creative=false}={}){
  const hands=result.hands||[];
  const messages={
   paused:'입력을 멈췄어요. “계속할게”라고 말하면 다시 시작해요.',
+  'too-small':'손이 작게 보여요. 카메라에 조금 더 가까이 가져와 주세요.',
+  'too-close':'손이 너무 가까워요. 손 전체가 보이도록 조금 뒤로 옮겨 주세요.',
+  edge:'손끝이나 손목이 화면 가장자리에 있어요. 가운데로 옮겨 주세요.',
+  uncertain:'손 모양이 불분명해요. 손 전체가 보이도록 다시 보여 주세요.',
+  stale:'영상 처리가 늦어져 조작을 멈췄어요. 잠시 손을 고정해 주세요.',
+  'pinch-depth':'두 손끝이 아직 떨어져 보여요. 엄지와 검지 끝을 실제로 맞대 주세요.',
+  'release-required':'양손 조작을 멈췄어요. 손끝을 모두 뗀 뒤 다시 집어 주세요.',
   lost:'손이 보이지 않아요. 손바닥과 손끝이 모두 보이게 비춰 주세요.',
   'pinch-start':'엄지와 검지 끝을 맞댄 채 잠깐 기다리세요.',
   rotate:'모델을 돌릴 준비가 됐어요. 손을 움직여 보세요. 손끝을 떼면 멈춰요.',

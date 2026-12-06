@@ -1,10 +1,10 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=2';
+import {updateGestureMeter} from './gesture-feedback.js?v=4';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=9';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=11';
 import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=2';
-import {HandService} from './hand-service.js?v=2';
+import {HandService} from './hand-service.js?v=3';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart} from './guide-assist.js';
 import {createPartScanner} from './part-scanner.js?v=2';
@@ -177,11 +177,11 @@ async function cameraStart(){
  finally{cameraPending=false;update();}
 }
 function cameraStop(){scanner.reset('카메라가 꺼졌어요. 사진을 선택하거나 카메라를 다시 켜 주세요.');++frameGeneration;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;state.lastHands=[];state.mode='assembly';state.drawing=false;gestures.reset();$('#gesture-state').textContent='카메라를 켜면 다시 인식해요. 조립 단계는 유지돼요.';log('카메라 중지');update();}
-function onHands(landmarks,time){
+function onHands(landmarks,time,tracking={}){
  if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),blocked:state.paused||state.drawing||$('#dialog').open});state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),blocked:state.paused||state.drawing||$('#dialog').open});state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.pose){for(const key of['angle','pitch','exploded'])if(result.pose[key]!==undefined)state.pose[key]=result.pose[key];if(result.pose.view)state.pose.view=result.pose.view;$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));$('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';paint();}

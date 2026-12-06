@@ -17,8 +17,8 @@ self.onmessage=async event=>{
   }catch(error){self.postMessage({type:'error',message:String(error.message||error)});}
  }
  if(m.type==='frame'){
-  try{const result=detector.detectForVideo(m.image,m.time);self.postMessage({type:'result',landmarks:result.landmarks,time:m.time});}
-  catch(error){self.postMessage({type:'frame-error',message:String(error.message||error)});}
+  try{const start=performance.now(),result=detector.detectForVideo(m.image,m.time);self.postMessage({type:'result',landmarks:result.landmarks,worldLandmarks:result.worldLandmarks,handedness:result.handedness,time:m.time,id:m.id,generation:m.generation,inferenceMs:performance.now()-start});}
+  catch(error){self.postMessage({type:'frame-error',id:m.id,generation:m.generation,message:String(error.message||error)});}
   finally{m.image?.close();}
  }
 };
