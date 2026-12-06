@@ -12,7 +12,7 @@ export function parseGuideCommand(value){
  if(/음성꺼|음성끄|마이크꺼|듣기종료/.test(s))return 'mic-off';
  if(/잠깐|잠시멈|일시정지/.test(s))return 'pause';
  if(/계속할|다시계속|이어할|다시진행/.test(s))return 'resume';
- if(/잘모르|헷갈|다른부품|다시확인/.test(s))return 'identify';
+ if(/이(?:거|건).*뭐|(?:어떤|무슨)부품|부품.*(?:뭐|찾아|알려)|블록.*(?:뭐|찾아)|잘모르|헷갈|다른부품|다시확인/.test(s))return 'identify';
  if(/닫|취소/.test(s))return 'cancel';
  if(/처음부터|다시시작|초기화/.test(s))return 'restart';
  if(/이전|앞단계|뒤로/.test(s))return 'previous';

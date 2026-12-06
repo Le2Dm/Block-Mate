@@ -1,0 +1,3 @@
+ONNX Runtime Web 1.22.0, Microsoft Corporation. MIT, see LICENSE.
+Source distribution: https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.22.0.tgz
+The ESM WASM entry, WASM loader and WASM binary are bundled unchanged.

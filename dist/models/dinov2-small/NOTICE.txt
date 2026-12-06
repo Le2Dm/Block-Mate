@@ -1,0 +1,6 @@
+DINOv2 small image feature extractor, original Meta Platforms / Facebook Research.
+Original: https://huggingface.co/facebook/dinov2-small
+Original source/license: https://github.com/facebookresearch/dinov2
+Converted quantized ONNX weights: https://huggingface.co/Xenova/dinov2-small/blob/main/onnx/model_quantized.onnx
+Bundled as model-q8.onnx. Apache-2.0; see LICENSE. No training/fine tuning performed.
+This general image feature model is used for candidate retrieval, not an exact LEGO part classifier.

@@ -2,11 +2,12 @@ import {updateGestureMeter} from './gesture-feedback.js?v=2';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=8';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=9';
 import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=2';
 import {HandService} from './hand-service.js?v=2';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart} from './guide-assist.js';
+import {createPartScanner} from './part-scanner.js?v=2';
 import {createInputDock} from './handsfree-ui.js?v=4';
 const $=s=>document.querySelector(s);
 const requestedSet=new URLSearchParams(location.search).get('set');
@@ -26,7 +27,10 @@ const needs=()=>current().needs||[{part:current().part,qty:current().qty}];
 const selectedMatches=()=>needs().some(n=>n.part===state.selected);
 const review=()=>state.reviews[state.step]||(state.reviews[state.step]={checked:false,located:false,completed:false});
 const choices=()=>contextParts(PARTS,needs(),set?PART_SHAPES:{});
-function setPaused(value){state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
+const scanParts=Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>({id,name:p.name,detail:p.detail,code:p.elementId?'엘리먼트 번호 '+p.elementId:'기본 부품 예시',image:p.image}));
+const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){state.mode='assembly';gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=2');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
+
+function setPaused(value){if(value)scanner.close();state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
 function renderAssist(){
  $('#check-assist').hidden=!state.assistOpen;
  if(state.assistOpen){const ids=choices();$('#context-choices').innerHTML=ids.map((id,i)=>`<button data-assist-part="${id}" aria-pressed="${state.selected===id}">${partImage(id)}<span><strong>${i+1}. ${escape(PARTS[id].name)}</strong><small>${PARTS[id].elementId?'번호 '+escape(PARTS[id].elementId):escape(PARTS[id].detail)}</small></span></button>`).join('');
@@ -87,10 +91,11 @@ function setView(view){
 function setExploded(value,announce=false){if(set)guideDisplay='model';if(value>0&&state.pose.view==='top'){state.pose.view='free';state.pose.angle=-.7;state.pose.pitch=.48;}state.pose.exploded=clamp(value,0,1);log('분해도',Math.round(value*100));if(announce)say(value===0?'부품을 원래 연결 구조로 모았어요.':!set&&state.step===0?'현재는 부품 하나라 분리할 연결이 없어요. 다음 단계부터 분해도를 확인할 수 있어요.':'부품 사이를 벌려서 연결 구조를 보여드릴게요. 실제 블록을 분해할 필요는 없어요.');update();}
 function moveStep(delta,confirmed=false){
  if(state.paused){say('현재 잠시 멈춘 상태예요. “계속할게”라고 말해 주세요.');return;}
- cancelAnimationFrame(animationFrame);closeModal();const next=state.step+delta;if(next>=STEPS.length){finish();return;}if(next<0)return;
+ scanner.reset();cancelAnimationFrame(animationFrame);closeModal();const next=state.step+delta;if(next>=STEPS.length){finish();return;}if(next<0)return;
  if(delta===1&&confirmed)review().completed=true;state.step=next;state.assistOpen=false;state.checkResult=null;instructionIndex=0;guideDisplay='model';state.mode='assembly';state.selected=null;state.pending=null;state.highlight=true;state.pose.exploded=0;state.completed=false;state.drawing=false;gestures.reset();log('단계 이동',state.step+1);say(current().text);update();playConnection();
 }
 function finish(){
+ scanner.close();
  review().completed=true;state.assistOpen=false;state.checkResult=null;
  state.completed=true;state.mode='assembly';state.selected=null;state.highlight=false;state.pose={angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1};gestures.reset();stopMic();log('조립 안내 완료');update();
  modal(set?'소방차 조립 안내 완료':'조립 연습 완료',set?`<img class="finish-image" src="${modelUnavailable?'./assets/60482/page-60.webp':$('#model').toDataURL('image/png')}" alt="소방차 완성 3D 모델"><p>마지막 단계까지 살펴봤어요. 바퀴 네 개와 소방관을 확인하고 완성 그림과 비교하세요.</p><p>실제 블록이 단단히 연결됐는지 직접 확인하세요.</p>`:`<div class="done-state"><h2>다섯 단계를 모두 살펴봤어요.</h2><p>다섯 단계의 조립 가이드를 확인. 완성한 실물을 모델과 비교해 주세요.</p></div>`,'<button class="secondary" data-close>완성 모양 보기</button><button class="primary" id="restart-demo">처음부터 조립하기</button>');
@@ -118,6 +123,7 @@ function showLocation(){
  say(state.selected?`${PARTS[state.selected].name}을 초록색 테두리로 표시한 위치에 연결해 주세요. ${current().why}`:current().text+' 초록색으로 표시한 부품과 연결 방향을 확인해 주세요.');update();playConnection();log('3D 연결 위치 안내');
 }
 function respond(intent){
+ if(['compare','where'].includes(intent)&&!state.selected&&stream){state.pending=intent;scanner.capture();return;}
  if(['compare','where'].includes(intent)&&!state.selected){state.pending=intent;state.mode='assembly';gestures.reset();state.assistOpen=true;say('확인할 부품을 골라 주세요. 등록한 자리를 가리키거나 그림에서 선택하세요.');log('대상 확인 대기',intent);update();return;}
  if(intent==='compare')compare();
  else if(intent==='where'){if(!selectedMatches())compare();else showLocation();}
@@ -127,14 +133,16 @@ function command(text,source='직접 입력'){
  if(text===lastCommand&&performance.now()-lastCommandAt<900)return;lastCommand=text;lastCommandAt=performance.now();
  $('#heard').textContent=text;log('명령',`${text} · ${source}`);const intent=parseGuideCommand(text);
  if(intent==='mic-off'){stopMic();say('음성 입력을 껐어요.');return;}
- if(intent==='cancel'){state.pending=null;state.drawing=false;closeModal();say('현재 요청을 취소했어요. 조립 단계는 그대로 유지해요.');update();return;}
+ if(intent==='cancel'){scanner.close();state.pending=null;state.drawing=false;closeModal();say('현재 요청을 취소했어요. 조립 단계는 그대로 유지해요.');update();return;}
  if(intent==='pause'){setPaused(true);return;}
  if(intent==='resume'){setPaused(false);return;}
  if(state.paused){say('잠시 멈춘 상태예요. “계속할게”라고 말해 주세요.');return;}
  if(intent==='restart'){restart();return;}
+ if(scanner.active){const compact=text.replace(/\s+/g,'');const ordinal=/(첫|1번)/.test(compact)?0:/(두번째|2번)/.test(compact)?1:/(세번째|3번)/.test(compact)?2:null;if(ordinal!==null){scanner.confirm(ordinal);return;}}
  const visibleChoices=$('#dialog').open?[...$('#dialog').querySelectorAll('[data-select-part]')].map(b=>b.dataset.selectPart):state.assistOpen&&!state.checkResult?.match?choices():[];
  const part=spokenPart(text,visibleChoices,PARTS);if(part){closeModal();choosePart(part,'음성으로 직접 선택한 종류');return;}
- if(intent==='identify'){openAssist();return;}
+
+ if(intent==='identify'||(intent==='compare'&&stream)){closeModal();scanner.capture();return;}
  if($('#dialog').open)closeModal();
  if(intent==='control')setMode('control');else if(intent==='assembly')setMode('assembly');else if(['front','back','side','top','free'].includes(intent))setView(intent);
  else if(intent==='explode')setExploded(1,true);else if(intent==='collapse')setExploded(0,true);
@@ -149,7 +157,7 @@ function manualParts(){
  const order=[...new Set([...needs().map(n=>n.part),...Object.keys(PARTS).filter(id=>!PARTS[id].virtual)])];
  modal('손에 든 부품을 골라 주세요',`<p>실물의 색상과 모양을 확인하고 직접 선택해 주세요. 이번 단계의 부품부터 보여드려요.</p><div class="part-buttons ${set?'catalog-parts':''}">${order.map(id=>`<button class="secondary" data-select-part="${id}">${set?partImage(id):''}<strong>${escape(PARTS[id].name)}</strong>${PARTS[id].elementId?`<small>부품번호 ${PARTS[id].elementId}</small>`:''}</button>`).join('')}</div>`);
 }
-function restart(){state.paused=false;state.reviews={};state.assistOpen=false;state.checkResult=null;closeModal();stopMic();cancelAnimationFrame(animationFrame);state.step=0;instructionIndex=0;guideDisplay='model';state.completed=false;state.selected=null;state.pending=null;state.mode='assembly';state.highlight=true;state.pose={angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1};gestures.reset();log('연습 다시 시작');say('첫 단계부터 다시 시작해요. 등록한 부품 자리는 그대로 유지해요.');update();}
+function restart(){scanner.close();state.paused=false;state.reviews={};state.assistOpen=false;state.checkResult=null;closeModal();stopMic();cancelAnimationFrame(animationFrame);state.step=0;instructionIndex=0;guideDisplay='model';state.completed=false;state.selected=null;state.pending=null;state.mode='assembly';state.highlight=true;state.pose={angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1};gestures.reset();log('연습 다시 시작');say('첫 단계부터 다시 시작해요. 등록한 부품 자리는 그대로 유지해요.');update();}
 function onModelStatus(status,message=''){
  state.modelStatus=status;const labels={loading:'손 인식 모델 준비 중',ready:'손 인식 준비 완료',error:'손 인식을 사용할 수 없어요'};$('#tracking-state').textContent=labels[status]||'손 인식 준비 전';
  if(status==='error'){gestures.reset();state.lastHands=[];$('#gesture-state').textContent='버튼·마우스·음성으로 계속할 수 있어요.';toast(message||'손 인식 준비에 실패했어요. 다시 준비하거나 버튼으로 진행해 주세요.');}
@@ -168,8 +176,9 @@ async function cameraStart(){
  }catch(error){log('카메라·인식 오류',error.name+': '+error.message);toast(error.name==='NotAllowedError'?'카메라 권한을 허용해 주세요. 권한 없이도 화면 조작은 사용할 수 있어요.':error.name==='NotFoundError'?'연결된 카메라를 찾지 못했어요.':error.message||'카메라를 시작하지 못했어요.');}
  finally{cameraPending=false;update();}
 }
-function cameraStop(){++frameGeneration;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;state.lastHands=[];state.mode='assembly';state.drawing=false;gestures.reset();$('#gesture-state').textContent='카메라를 켜면 다시 인식해요. 조립 단계는 유지돼요.';log('카메라 중지');update();}
+function cameraStop(){scanner.reset('카메라가 꺼졌어요. 사진을 선택하거나 카메라를 다시 켜 주세요.');++frameGeneration;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;state.lastHands=[];state.mode='assembly';state.drawing=false;gestures.reset();$('#gesture-state').textContent='카메라를 켜면 다시 인식해요. 조립 단계는 유지돼요.';log('카메라 중지');update();}
 function onHands(landmarks,time){
+ if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
  const result=gestures.update(landmarks,{mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),blocked:state.paused||state.drawing||$('#dialog').open});state.lastGesture=result;
@@ -210,7 +219,7 @@ function startMic(){
 }
 function stopMic(){state.mic=false;clearTimeout(restartTimer);const rec=recognition;recognition=null;if(rec){rec.onend=null;rec.abort();}$('#speech-status').textContent='음성 꺼짐';$('#mic-toggle').textContent='음성 켜기';$('#mic-toggle').setAttribute('aria-pressed','false');dock.update({mode:state.mode,mic:false,camera:!!stream,hands:service.ready,paused:state.paused});}
 function help(){modal('조립하면서 가이드를 조작해요',`<ol><li><strong>조립할 부품 준비</strong><br>${set?'60482 소방차의 실제 부품을 준비하세요. 부품번호는 공식 설명서 62–63쪽을 기준으로 표시해요.':'2 × 4 블록 2개, 2 × 2 블록 3개를 준비해 주세요.'}</li><li><strong>카메라와 부품 자리 준비</strong><br>부품을 펼치고 카메라를 고정하세요. ‘실제 부품 자리 등록’에서 영역과 종류를 지정하면 검지로 가리켜 선택할 수 있어요.</li><li><strong>궁금한 점 질문</strong><br>음성을 켜고 “이거 맞아?”, “어디에 끼워?”라고 말해 주세요. 질문을 먼저 해도 대상을 선택할 때까지 기다려요.</li><li><strong>공간 구조 확인</strong><br>“모델 돌릴게”로 전환한 뒤 한 손 집기로 회전, 두 손 집기로 분해도를 조작해요. “정면”, “옆에서 보여줘”, “위에서 보여줘”로 시점을 고정할 수도 있어요.</li><li><strong>조립으로 돌아가기</strong><br>“조립할게”라고 말한 뒤 실제 블록을 연결하세요. “연결했어”라고 말하면 다음 단계로 이동해요.</li></ol><p>인식이 어려우면 버튼·모델 드래그·직접 입력으로 같은 기능을 사용할 수 있어요.</p>`,'<button class="primary" data-close>조립 시작하기</button>');}
-function scope(){modal('이번 시제품의 작동 범위',`<dl class="capabilities"><dt>실제 작동</dt><dd>카메라 손 관절 인식, 모드에 따른 회전·분해도 제스처, 등록한 자리 가리키기, 고정 시점, 브라우저 음성 명령, 현재 단계에 따른 비교·연결 안내, 60482 전체 28단계의 3D 조립 구조, 연결 동작 재생, 설명서 QR·사진 읽기</dd><dt>직접 확인</dt><dd>부품 종류는 자리 등록 또는 직접 선택으로 입력합니다. 실제 연결 완료는 사용자가 확인합니다.</dd><dt>포함하지 않음</dt><dd>QR에서 3D 모델 자동 추출, 공식 CAD 수준의 세부 형상, 임의의 실물 부품 종류 자동 식별, 실물 회전 자동 동기화, 완성 상태 자동 판정, 생성형 AI 답변</dd><dt>사용 환경</dt><dd>카메라·음성은 보안 연결과 브라우저 지원·권한이 필요해요. 손 인식은 기기에서 처리하며, 음성 인식은 브라우저 제공 서비스를 사용해요.</dd><dt>기록</dt><dd>현재 탭에서만 진행 상태를 유지해요. 카메라 사진·녹음·부품 배치는 서버에 저장하지 않아요.</dd></dl>`,'<button class="primary" data-close>확인</button>');}
+function scope(){modal('이번 시제품의 작동 범위',`<dl class="capabilities"><dt>실제 작동</dt><dd>기기 내 AI 사진 분석과 부품 후보 제안, 카메라 손 관절 인식, 모드에 따른 회전·분해도 제스처, 등록한 자리 가리키기, 고정 시점, 브라우저 음성 명령, 현재 단계에 따른 비교·연결 안내, 60482 전체 28단계의 3D 조립 구조, 연결 동작 재생, 설명서 QR·사진 읽기</dd><dt>직접 확인</dt><dd>사진의 시각 특징을 세트의 부품 사진·모델과 비교해 후보를 제안합니다. 비슷한 후보와 최종 종류는 직접 확인합니다. 실제 연결 완료는 사용자가 확인합니다.</dd><dt>포함하지 않음</dt><dd>QR에서 3D 모델 자동 추출, 공식 CAD 수준의 세부 형상, 세트 밖의 임의 부품 식별, 실물 회전 자동 동기화, 완성 상태 자동 판정, 생성형 AI 답변</dd><dt>사용 환경</dt><dd>카메라·음성은 보안 연결과 브라우저 지원·권한이 필요해요. 손 인식은 기기에서 처리하며, 음성 인식은 브라우저 제공 서비스를 사용해요.</dd><dt>기록</dt><dd>현재 탭에서만 진행 상태를 유지해요. 카메라 사진·녹음·부품 배치는 서버에 저장하지 않아요.</dd></dl>`,'<button class="primary" data-close>확인</button>');}
 
 $('#toggle-mode').onclick=()=>setMode(state.mode==='assembly'?'control':'assembly');$('#camera-toggle').onclick=()=>stream?cameraStop():cameraStart();$('#prepare-hands').onclick=prepare;$('#mic-toggle').onclick=()=>state.mic?stopMic():startMic();$('#sound').onchange=e=>{state.sound=e.target.checked;if(!state.sound){++speechGeneration;window.speechSynthesis?.cancel();speechOutput=false;}};
 $('#identify-part').onclick=()=>openAssist();
@@ -245,7 +254,7 @@ $('#model').onpointerup=()=>{if(modelDrag){log('마우스·터치 모델 회전'
 $('#model').onkeydown=e=>{if(state.paused)return;const amount={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(!amount)return;e.preventDefault();state.pose.view='free';state.pose.angle+=amount[0];state.pose.pitch=clamp(state.pose.pitch+amount[1],-1.45,1.48);update();};
 const observer=new ResizeObserver(()=>{paint();drawCamera();});observer.observe($('#model'));observer.observe($('#camera-stage'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden){gestures.reset();if(recognition){recognition.onend=null;recognition.abort();recognition=null;}}else if(state.mic){state.mic=false;startMic();}});
-window.addEventListener('pagehide',()=>{service.dispose();stream?.getTracks().forEach(t=>t.stop());stopMic();window.speechSynthesis?.cancel();observer.disconnect();disposeGuideModel($('#model'));});
+window.addEventListener('pagehide',()=>{scanner.dispose();service.dispose();stream?.getTracks().forEach(t=>t.stop());stopMic();window.speechSynthesis?.cancel();observer.disconnect();disposeGuideModel($('#model'));});
 if(set){
  document.body.classList.add('set-guide');$('#registered-set').hidden=false;$('.page-title h1').textContent='한 단계씩, 소방차를 만들어 보세요.';$('.page-title p').textContent='60482 소방차 · 모델을 돌려 연결할 곳을 확인하세요.';$('#guide-display-tabs').hidden=false;$('#required-parts').hidden=false;$('#official-pdf').href=set.pdfUrl;
  $('#step-picker').innerHTML=STEPS.map((step,index)=>`<option value="${index}">${index+1}. ${escape(step.title)}</option>`).join('');$('#step-picker').onchange=e=>moveStep(Number(e.target.value)-state.step);
@@ -256,7 +265,7 @@ if(set){
  $('#reference-toggle').onclick=()=>{referenceCollapsed=!referenceCollapsed;updateReference();};
  for(const b of document.querySelectorAll('[data-guide-display]'))b.onclick=()=>{guideDisplay=b.dataset.guideDisplay;if(guideDisplay==='manual'){state.mode='assembly';gestures.reset();}update();};
  $('#required-part-list').onclick=e=>{const b=e.target.closest('[data-choose-needed]');if(b)choosePart(b.dataset.chooseNeeded,'이번 단계 목록에서 직접 선택');};
- $('#set-inventory').onclick=()=>modal('전체 부품 · 36종 / 67개',`<p>공식 설명서 62–63쪽의 부품번호와 수량이에요. 남은 수량이나 실물 인식 결과가 아닙니다.</p><div class="inventory-grid">${Object.entries(PARTS).filter(([,p])=>!p.virtual).map(([id,p])=>`<div>${partImage(id)}<strong>${escape(p.name)}</strong><span>${id} · 전체 ${p.qty}개</span></div>`).join('')}</div>`);
+ $('#set-inventory').onclick=()=>modal('전체 부품 · 36종 / 67개',`<p>공식 설명서 62–63쪽의 부품번호와 수량이에요. 남은 수량이나 실물 인식 결과가 아닙니다.</p><div class="inventory-grid">${Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>`<div>${partImage(id)}<strong>${escape(p.name)}</strong><span>${id} · 전체 ${p.qty}개</span></div>`).join('')}</div>`);
 }else if(requestedSet){toast('아직 지원하지 않는 세트예요. 조립 연습을 표시해요.');}
 function referencePage(){return state.completed?60:current().pages.at(-1);}
 function showInstructionPage(page){modal(`공식 설명서 ${page}쪽`,`<img class="large-instruction" src="./assets/60482/page-${String(page).padStart(2,'0')}.webp" alt="60482 공식 설명서 ${page}쪽"><p>${escape(state.completed?'완성한 실물과 비교해 주세요.':current().text)}</p>`);}
