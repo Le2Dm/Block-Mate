@@ -1,4 +1,4 @@
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=5';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=7';
 import {updateGestureMeter} from './gesture-feedback.js?v=7';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
@@ -29,7 +29,7 @@ const selectedMatches=()=>needs().some(n=>n.part===state.selected);
 const review=()=>state.reviews[state.step]||(state.reviews[state.step]={checked:false,located:false,completed:false});
 const choices=()=>contextParts(PARTS,needs(),set?PART_SHAPES:{});
 const scanParts=Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>({id,name:p.name,detail:p.detail,code:p.elementId?'엘리먼트 번호 '+p.elementId:'기본 부품 예시',image:p.image}));
-const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();state.mode='assembly';gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=2');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
+const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=2');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
 
 function setPaused(value){if(value)scanner.close();state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
 function renderAssist(){
@@ -172,7 +172,7 @@ async function cameraStart(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('보안 연결에서 카메라를 사용할 수 있어요. HTTPS 주소나 로컬 서버로 열어주세요.');
   const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
   if(generation!==frameGeneration){acquired.getTracks().forEach(t=>t.stop());return;}
-  stream=acquired;const video=$('#video');video.srcObject=stream;await video.play();
+  stream=acquired;const video=$('#video');video.srcObject=stream;await video.play();if(!state.paused&&!modelUnavailable&&!state.drawing){state.mode='control';gestures.reset();}
   stream.getVideoTracks()[0].addEventListener('ended',()=>{if(stream===acquired){cameraStop();toast('카메라 연결이 끝났어요. 다시 켜면 이어서 사용할 수 있어요.');}});
   state.zones=[];if(state.source.startsWith('손가락')){state.selected=null;state.source='';}cameraPending=false;update();log('카메라 시작');await service.start(video);
  }catch(error){log('카메라·인식 오류',error.name+': '+error.message);toast(error.name==='NotAllowedError'?'카메라 권한을 허용해 주세요. 권한 없이도 화면 조작은 사용할 수 있어요.':error.name==='NotFoundError'?'연결된 카메라를 찾지 못했어요.':error.message||'카메라를 시작하지 못했어요.');}
