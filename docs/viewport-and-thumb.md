@@ -26,3 +26,9 @@
 - https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer?tab=Web
 - https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
 - 공개 검사 사진: https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg
+
+## 0.15.1 — 가이드 안의 카메라
+
+기존 camera-stage/generic-video 전체를 3D 모델 영역 우측 상단으로 옮깁니다. video·관절선 canvas·촬영 대상 표시를 같은 컨테이너 안에 유지해 거울 보기와 좌표 대응을 보존합니다. 카메라 연결/해제 버튼도 같은 미리보기로 이동합니다. 확대/축소는 표시 크기만 바꾸며 MediaStream을 추가로 만들지 않습니다. 설정과 부품 확인은 별도 팝업에 남깁니다. 소방차 부품 자리 등록은 팝업을 닫고 카메라를 확대한 상태에서 실행합니다. 손끝 보정도 확대된 미리보기를 사용할 수 있습니다.
+
+브라우저에서 소방차와 30051의 가이드 내부 video 포함 여부, video ID 중복 없음, 설정 팝업 내부에 영상이 남지 않음, 확대/축소, 1280×720와 390×667에서 페이지 스크롤 없음과 실행 오류 없음을 확인했습니다. 실제 카메라 권한을 승인하거나 사용자의 영상을 촬영하지 않았습니다.

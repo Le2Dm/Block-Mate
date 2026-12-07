@@ -10,7 +10,7 @@ export function createPartScanner({mount,video,startCamera,parts,galleryUrl,crea
  function clearPhoto(){$('[data-scan-photo]').removeAttribute('src');$('.scan-photo').hidden=true;}
  function open(){if(disposed||isBlocked())return false;panel.hidden=false;updateTarget();onActive(true);return true;}
  function reset(message='단계가 바뀌었어요. 부품을 다시 확인해 주세요.'){generation++;vision.cancel();busy=false;setBusy(false);results.replaceChildren();lastCandidates=[];$('[data-scan-retry]').hidden=true;clearPhoto();status.textContent=message;}
- function close(){reset();panel.hidden=true;updateTarget();onActive(false);}
+ function close(){panel.hidden=true;reset();updateTarget();onActive(false);}
  async function analyze(source){if(!open()||busy)return;const token=++generation;results.replaceChildren();lastCandidates=[];$('[data-scan-retry]').hidden=true;setBusy(true);try{
    const image=await pixelsFromSource(source,{crop:source===video});if(token!==generation||disposed)return;const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;canvas.getContext('2d').putImageData(image,0,0);$('[data-scan-photo]').src=canvas.toDataURL('image/jpeg',.8);$('.scan-photo').hidden=false;
    const data=await vision.identify(image,{galleryUrl,createReferences,onProgress:text=>{if(token===generation)status.textContent=text;}});if(token!==generation||disposed)return;

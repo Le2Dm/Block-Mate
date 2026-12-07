@@ -1,4 +1,4 @@
-import {organizeGuideLayout,revealGuideCamera} from './guide-layout.js?v=3';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=4';
 import {updateGestureMeter} from './gesture-feedback.js?v=7';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
@@ -8,7 +8,7 @@ import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=2';
 import {HandService} from './hand-service.js?v=4';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart,listenForStepQuestion} from './guide-assist.js?v=2';
-import {createPartScanner} from './part-scanner.js?v=2';
+import {createPartScanner} from './part-scanner.js?v=3';
 import {createInputDock} from './handsfree-ui.js?v=9';
 const $=s=>document.querySelector(s);
 const requestedSet=new URLSearchParams(location.search).get('set');
@@ -21,7 +21,7 @@ let stream=null,cameraPending=false,recognition=null,restartTimer=null,toastTime
 const gestures=new GestureController();
 const service=new HandService(onHands,onModelStatus);
 state.assistOpen=false;state.checkResult=null;state.reviews={};state.paused=false;
-const dock=createInputDock({gestures,onCalibrate:()=>{if(!stream||state.paused)return false;revealGuideCamera();scanner.close();gestures.startPinchCalibration();return true;},onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else await prepare();update();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
+const dock=createInputDock({gestures,onCalibrate:()=>{if(!stream||state.paused)return false;revealGuideCamera({expanded:true});scanner.close();gestures.startPinchCalibration();return true;},onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else await prepare();update();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
 const current=()=>STEPS[state.step];
 let guideDisplay='model',instructionIndex=0,modelUnavailable=false,referenceCollapsed=true;
 const needs=()=>current().needs||[{part:current().part,qty:current().qty}];
@@ -29,7 +29,7 @@ const selectedMatches=()=>needs().some(n=>n.part===state.selected);
 const review=()=>state.reviews[state.step]||(state.reviews[state.step]={checked:false,located:false,completed:false});
 const choices=()=>contextParts(PARTS,needs(),set?PART_SHAPES:{});
 const scanParts=Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>({id,name:p.name,detail:p.detail,code:p.elementId?'엘리먼트 번호 '+p.elementId:'기본 부품 예시',image:p.image}));
-const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){revealGuideCamera();state.mode='assembly';gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=2');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
+const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();state.mode='assembly';gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=2');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
 
 function setPaused(value){if(value)scanner.close();state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
 function renderAssist(){
@@ -40,7 +40,7 @@ function renderAssist(){
  $('#check-assist').querySelectorAll('canvas[data-part]').forEach(c=>paintModel(c,{part:c.dataset.part}));}
  const r=review(),steps=[['부품 확인',r.checked],['연결 위치',r.located],['연결 완료',r.completed||state.completed]];let active=false;$('#step-flow').innerHTML=steps.map(([label,done])=>{const current=!done&&!active;if(current)active=true;return`<li class="${done?'done':current?'current':''}">${label}${done?' ✓':''}</li>`;}).join('');
 }
-function openAssist(intent='compare'){revealGuideCamera();state.mode='assembly';gestures.reset();closeModal();state.assistOpen=true;state.checkResult=null;state.selected=null;state.source='';state.pending=intent;review().checked=false;review().located=false;update();say('블록을 돌려 돌기 수와 높이를 비교하세요. 그림을 고르거나 “첫 번째 부품”처럼 말해도 좋아요.');}
+function openAssist(intent='compare'){openGuideCameraTools();state.mode='assembly';gestures.reset();closeModal();state.assistOpen=true;state.checkResult=null;state.selected=null;state.source='';state.pending=intent;review().checked=false;review().located=false;update();say('블록을 돌려 돌기 수와 높이를 비교하세요. 그림을 고르거나 “첫 번째 부품”처럼 말해도 좋아요.');}
 const partImage=(id,label)=>PARTS[id].image?`<img class="part-photo" src="${PARTS[id].image}" alt="${escape(label||PARTS[id].name)}">`:`<canvas data-part="${id}" aria-label="${escape(PARTS[id].name)}"></canvas>`;
 const modelOptions=()=>({type:set?'firetruck':'practice',step:state.step,...state.pose,completed:state.completed,focusPart:state.selected,highlight:state.highlight&&!state.completed});
 const log=(action,detail='')=>state.events.push({time:new Date().toISOString(),step:state.step+1,mode:state.mode,action,detail});
@@ -204,7 +204,7 @@ function drawCamera(){
  const point=state.lastGesture?.point;if(point){const p=toPixel(point);c.beginPath();c.arc(p.x,p.y,12,0,Math.PI*2);c.strokeStyle='#ffffff';c.lineWidth=3;c.stroke();c.beginPath();c.arc(p.x,p.y,12,-Math.PI/2,-Math.PI/2+Math.PI*2*(state.lastGesture.progress||0));c.strokeStyle='#005ad2';c.lineWidth=4;c.stroke();}
  if(state.drag){const {start,end}=state.drag;const a=toPixel({x:Math.min(start.x,end.x),y:Math.min(start.y,end.y)}),b=toPixel({x:Math.max(start.x,end.x),y:Math.max(start.y,end.y)});c.fillStyle='#005ad222';c.strokeStyle='#005ad2';c.lineWidth=2;c.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));c.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));}
 }
-function beginRegistration(){if(state.drawing){state.drawing=false;state.drag=null;update();return;}if(!stream){toast('부품 자리는 실제 카메라를 켠 뒤 등록해 주세요.');return;}if(state.zones.length>=8){toast('시연용 부품 자리는 최대 8개까지 등록할 수 있어요.');return;}state.drawing=true;state.mode='assembly';state.lastGesture=null;gestures.reset();update();}
+function beginRegistration(){if(state.drawing){state.drawing=false;state.drag=null;update();return;}if(!stream){toast('부품 자리는 실제 카메라를 켠 뒤 등록해 주세요.');return;}if(state.zones.length>=8){toast('시연용 부품 자리는 최대 8개까지 등록할 수 있어요.');return;}revealGuideCamera({expanded:true});state.drawing=true;state.mode='assembly';state.lastGesture=null;gestures.reset();update();}
 function registerRect(rect){
  registrationRect=rect;state.drag=null;state.drawing=false;
  modal('이 자리에 둔 부품은 무엇인가요?',`<p>카메라가 종류를 판별한 것이 아니에요. 실제 부품을 확인한 뒤 정확한 종류를 지정해 주세요.</p><label for="zone-part">부품 종류</label><select id="zone-part">${Object.entries(PARTS).filter(([id,p])=>!p.virtual||needs().some(n=>n.part===id)).map(([id,p])=>`<option value="${id}">${p.name}</option>`).join('')}</select><p>등록 후에는 부품과 카메라 자리를 유지해 주세요.</p>`,'<button class="secondary" data-close>취소</button><button class="primary" id="save-zone">이 자리 등록</button>');update();
