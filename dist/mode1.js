@@ -1,14 +1,14 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=5';
+import {updateGestureMeter} from './gesture-feedback.js?v=6';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=12';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=13';
 import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=2';
 import {HandService} from './hand-service.js?v=3';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart} from './guide-assist.js';
 import {createPartScanner} from './part-scanner.js?v=2';
-import {createInputDock} from './handsfree-ui.js?v=6';
+import {createInputDock} from './handsfree-ui.js?v=7';
 const $=s=>document.querySelector(s);
 const requestedSet=new URLSearchParams(location.search).get('set');
 const set=requestedSet==='60482'?SET_60482:null;
@@ -20,7 +20,7 @@ let stream=null,cameraPending=false,recognition=null,restartTimer=null,toastTime
 const gestures=new GestureController();
 const service=new HandService(onHands,onModelStatus);
 state.assistOpen=false;state.checkResult=null;state.reviews={};state.paused=false;
-const dock=createInputDock({onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else await prepare();update();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
+const dock=createInputDock({gestures,onCalibrate:()=>{if(!stream||state.paused)return false;scanner.close();gestures.startPinchCalibration();return true;},onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else await prepare();update();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
 const current=()=>STEPS[state.step];
 let guideDisplay='model',instructionIndex=0,modelUnavailable=false,referenceCollapsed=false;
 const needs=()=>current().needs||[{part:current().part,qty:current().qty}];
@@ -181,7 +181,7 @@ function onHands(landmarks,time,tracking={}){
  if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),blocked:state.paused||state.drawing||$('#dialog').open});state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),blocked:state.paused||state.drawing||$('#dialog').open});dock.updateGesture(result);state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.pose){for(const key of['angle','pitch','exploded'])if(result.pose[key]!==undefined)state.pose[key]=result.pose[key];if(result.pose.view)state.pose.view=result.pose.view;$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));$('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';paint();}

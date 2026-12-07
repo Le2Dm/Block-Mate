@@ -1,4 +1,5 @@
 export function gestureFeedback(result,{mode='assembly',creative=false}={}){
+ if(result.calibration)return {text:result.calibration.message,progress:result.calibration.progress,active:result.status==='calibrated'};
  const hands=result.hands||[];
  const messages={
   paused:'입력을 멈췄어요. “계속할게”라고 말하면 다시 시작해요.',
@@ -7,7 +8,7 @@ export function gestureFeedback(result,{mode='assembly',creative=false}={}){
   edge:'손끝이나 손목이 화면 가장자리에 있어요. 가운데로 옮겨 주세요.',
   uncertain:'손 모양이 불분명해요. 손 전체가 보이도록 다시 보여 주세요.',
   stale:'영상 처리가 늦어져 조작을 멈췄어요. 잠시 손을 고정해 주세요.',
-  'pinch-depth':'두 손끝이 아직 떨어져 보여요. 엄지와 검지 끝을 실제로 맞대 주세요.',
+  'pinch-depth':'손끝 위치를 확인하기 어려워요. 손의 각도를 바꾸거나 ‘손끝 인식 맞추기’를 사용해 주세요.',
   'release-required':'양손 조작을 멈췄어요. 손끝을 모두 뗀 뒤 다시 집어 주세요.',
   lost:'손이 보이지 않아요. 손바닥과 손끝이 모두 보이게 비춰 주세요.',
   'pinch-start':'엄지와 검지 끝을 맞댄 채 잠깐 기다리세요.',
@@ -20,7 +21,7 @@ export function gestureFeedback(result,{mode='assembly',creative=false}={}){
   'many-pointers':'한 손의 검지로 가리키세요. 다른 손은 내려 주세요.'
  };
  let text=messages[result.status];
- if(!text&&mode==='control')text=hands.some(h=>h.nearPinch)?'엄지와 검지 끝을 조금 더 가까이 붙여주세요.':'엄지와 검지 끝을 맞대고 움직여주세요. 다른 손가락은 편하게 두세요.';
+ if(!text&&mode==='control')text=hands.some(h=>h.nearPinch)?'엄지와 검지 끝을 맞대 주세요. 이미 맞댔다면 ‘손끝 인식 맞추기’를 열어 주세요.':'엄지와 검지 끝을 맞대고 움직여주세요. 다른 손가락은 편하게 두세요.';
  if(!text)text=hands.some(h=>h.pinching)?'회전이 잠겨 있어요. ‘회전 잠금 해제’를 누르면 손으로 돌릴 수 있어요.':'지금은 조립 상태예요. 모델을 돌리려면 ‘회전 잠금 해제’를 눌러 주세요.';
  const progress=result.status==='pinch-start'?result.activation:result.status==='pointing'?result.progress:null;
  return {text,progress,active:['rotate','explode','selected'].includes(result.status)};

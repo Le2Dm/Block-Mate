@@ -1,9 +1,9 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=5';
+import {updateGestureMeter} from './gesture-feedback.js?v=6';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
-import {createInputDock} from './handsfree-ui.js?v=6';
+import {createInputDock} from './handsfree-ui.js?v=7';
 import {CreativeModel} from './create-3d.js?v=2';
 import {HandService} from './hand-service.js?v=3';
-import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp} from './mode1-core.js?v=12';
+import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp} from './mode1-core.js?v=13';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultPose=()=>({angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1});
@@ -11,7 +11,7 @@ const state={inventory:{...INITIAL_STOCK},confirmed:false,phase:'stock',config:n
 let model=null,candidateModels=[],candidates=[],stream=null,cameraPending=false,cameraGeneration=0,recognition=null,restartTimer,drag=null,lastCommand='',lastCommandAt=0,speaking=false,voiceGeneration=0;
 const gestures=new GestureController(),targetDwell=new TargetDwell();
 state.paused=false;state.recovery=[];
-const dock=createInputDock({creative:true,onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else if(!service.ready)await service.start($('#video'));updateDock();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
+const dock=createInputDock({gestures,onCalibrate:()=>{if(!stream||!state.config||state.paused)return false;targetDwell.reset();$('#model-cursor').hidden=true;gestures.startPinchCalibration();return true;},creative:true,onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else if(!service.ready)await service.start($('#video'));updateDock();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
 function updateDock(){dock.update({mode:state.config?state.mode:'assembly',mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused,canControl:!!state.config});}
 function setPaused(value){state.paused=value;gestures.reset();targetDwell.reset();$('#model-cursor').hidden=true;updateDock();say(value?'동작과 진행 명령을 잠시 멈췄어요. “계속할게”로 이어갈 수 있어요.':'입력을 다시 켰어요. 현재 모습에서 계속하세요.');}
 try{model=new CreativeModel($('#creative-model'));}catch{ $('#model-tip').textContent='3D를 시작하지 못했어요. 다른 브라우저 또는 그래픽 설정을 확인해 주세요.';}
@@ -148,7 +148,7 @@ function handsResult(landmarks,time,tracking={}){
  const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked});
  const pointer=pointingHand(result,{mode:state.mode,blocked});
  if(result.pose){Object.assign(state.pose,result.pose);$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=Math.round(state.pose.exploded*100)+'%';paint();}
- let feedbackResult=result;
+ dock.updateGesture(result);let feedbackResult=result;
  if(state.phase==='edit'&&pointer){const tip=pointer.tip,x=1-tip.x,y=tip.y,target=model?.pick(x,y);cursor.hidden=false;cursor.style.left=x*100+'%';cursor.style.top=y*100+'%';
   const dwell=targetDwell.update(target,time);cursor.querySelector('span').textContent=target?`${GROUPS[target]} · ${Math.round(dwell.progress*100)}%`:'모델을 가리켜주세요';
   feedbackResult={...result,status:target?(dwell.latched?'selected':'pointing'):'no-zones',progress:dwell.progress};

@@ -1,0 +1,10 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>손끝 맞추기 개발 검사</title><link rel="stylesheet" href="../dist/mode1.css"><link rel="stylesheet" href="../dist/handsfree.css?v=4"><link rel="stylesheet" href="../dist/interface.css"><link rel="stylesheet" href="../dist/lego-theme.css"><body style="padding:24px"><h1 class="page-title">개발 검사 · 합성 좌표</h1><p>카메라를 사용하지 않는 UI 검사입니다. 실제 인식 정확도를 검증하는 화면이 아닙니다.</p><button id="simulate">펼침·접촉 좌표 재생</button><button id="pause">카메라 끄기</button><pre id="result">준비</pre><section class="model-panel"><div class="panel-heading"><h2>검사용 모델</h2></div></section><script type="module">
+import {createInputDock} from '../dist/handsfree-ui.js?v=7';
+import {GestureController} from '../dist/mode1-core.js?v=13';
+const gestures=new GestureController();let mode='assembly',camera=true;
+const dock=createInputDock({gestures,onStart:()=>{},onPause:()=>{},onCommand:()=>{},onControl:enabled=>{mode=enabled?'control':'assembly';gestures.reset();sync();},onCalibrate:()=>{gestures.startPinchCalibration();return true;}});
+function sync(){dock.update({mode,camera,hands:camera,mic:false});}sync();
+function hand(open){const p=Array.from({length:21},()=>({x:.5,y:.5,z:0}));p[0]={x:.5,y:.85,z:0};p[9]={x:.5,y:.6,z:0};p[4]={x:open?.8:.51,y:.3,z:0};p[8]={x:.5,y:.3,z:0};if(open)for(const t of[8,12,16,20]){p[t-3]={x:.5,y:.65,z:0};p[t-2]={x:.5,y:.45,z:0};p[t]={x:.5,y:.2,z:0};}return p;}
+document.querySelector('#simulate').onclick=()=>{if(!gestures.calibration){document.querySelector('#result').textContent='먼저 내 손에 맞추기를 누르세요.';return;}let result;for(let now=0;now<=700;now+=50){result=gestures.update([hand(true)],{now,mode});dock.updateGesture(result);}for(let now=750;now<=1450;now+=50){result=gestures.update([hand(false)],{now,mode});dock.updateGesture(result);}document.querySelector('#result').textContent=JSON.stringify({status:result.status,profile:gestures.pinchProfile,pose:!!result.pose},null,2);};
+document.querySelector('#pause').onclick=()=>{camera=false;gestures.reset();sync();};
+</script></body></html>
