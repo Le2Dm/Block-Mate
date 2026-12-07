@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffd502"><title>BLOCK MATE · 내 블록으로 자유 창작</title><link rel="icon" href="./favicon.svg?v=2"><link rel="stylesheet" href="./mode1.css?v=2"><link rel="stylesheet" href="./mode2.css?v=1"><link rel="stylesheet" href="./handsfree.css?v=2"><link rel="stylesheet" href="./interface.css?v=3"><link rel="stylesheet" href="./lego-theme.css?v=3"><link rel="stylesheet" href="./site-footer.css?v=2"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffd502"><title>BLOCK MATE · 내 블록으로 자유 창작</title><link rel="icon" href="./favicon.svg?v=2"><link rel="stylesheet" href="./mode1.css?v=2"><link rel="stylesheet" href="./mode2.css?v=1"><link rel="stylesheet" href="./handsfree.css?v=3"><link rel="stylesheet" href="./interface.css?v=3"><link rel="stylesheet" href="./lego-theme.css?v=3"><link rel="stylesheet" href="./site-footer.css?v=2"></head>
 <body data-screen="create">
 <a class="skip-link" href="#main">본문으로 이동</a>
 <header class="site-header"><a class="brand" href="./index.html">BLOCK MATE</a><nav><a href="./import-set.html">조립 가이드</a><a href="./mode2.html" aria-current="page">자유 창작</a></nav><button id="scope" class="quiet">조작 방법</button></header>
@@ -17,7 +17,7 @@
   </div>
  </section>
  <section class="input-grid">
-  <article class="panel camera-panel"><div class="panel-heading"><h2>손으로 돌리고, 가리키기</h2><span id="camera-state">카메라 꺼짐</span></div><div class="creative-camera"><video id="video" autoplay muted playsinline hidden></video><canvas id="hand-overlay" aria-label="손 인식 결과" hidden></canvas><div id="camera-placeholder"><strong>손으로 모델을 돌려 보세요.</strong><p>검지로 가리켜 부분 선택<br>엄지와 검지를 집어 움직이면 회전</p></div></div><div class="camera-controls"><button id="camera-toggle" class="secondary">카메라 켜기</button><button id="toggle-control" class="secondary" disabled>모델 조작 켜기</button></div><div id="gesture-feedback"><p id="hand-status" role="status">카메라를 켜면 손동작을 사용할 수 있어요. 마우스나 터치로 돌려도 좋아요.</p></div></article>
+  <article class="panel camera-panel"><div class="panel-heading"><h2>손으로 돌리고, 가리키기</h2><span id="camera-state">카메라 꺼짐</span></div><div class="creative-camera"><video id="video" autoplay muted playsinline hidden></video><canvas id="hand-overlay" aria-label="손 인식 결과" hidden></canvas><div id="camera-placeholder"><strong>손으로 모델을 돌려 보세요.</strong><p>회전을 잠그고 검지로 부분 선택<br>잠금을 풀고 엄지·검지를 집어 회전</p></div></div><div class="camera-controls"><button id="camera-toggle" class="secondary">카메라 켜기</button><button id="toggle-control" class="secondary" disabled>모델 조작 켜기</button></div><div id="gesture-feedback"><p id="hand-status" role="status">카메라를 켜면 손동작을 사용할 수 있어요. 마우스나 터치로 돌려도 좋아요.</p></div></article>
   <article class="assistant creative-assistant"><div class="assistant-main"><div><div class="assistant-label">질문하기 <span id="speech-status">음성 꺼짐</span></div><p id="feedback" role="status" aria-live="polite">블록 수량을 확인하고 만들고 싶은 자동차를 말하세요.</p></div><button id="mic-toggle" class="secondary" aria-pressed="false">음성 켜기</button></div><details class="input-options"><summary>글로 질문하기 · 음성 설정</summary><div class="heard-line"><span>인식한 말</span><span id="heard">아직 입력한 말이 없어요</span></div><form id="command-form"><label for="command" class="sr-only">질문 또는 명령 입력</label><input id="command" placeholder="예: 차체를 길게 해줘 / 여기 지붕을 빼줘" maxlength="160"><button class="primary">질문 보내기</button></form><label class="checkbox"><input type="checkbox" id="sound">답변 소리 켜기</label></details><details class="voice-help"><summary>사용할 수 있는 음성 명령</summary><p>“작품 추천해줘”, “차체를 길게 해줘”, “지붕을 빼줘”, “적용해”, “취소”, “모델 돌릴게”, “조립할게”, “위에서 보여줘”, “분해해서 보여줘”, “조립 시작”, “연결했어”, “음성 꺼”</p></details></article>
  </section>
 </main>
@@ -50,6 +50,6 @@
   </div>
 </footer>
 <dialog id="dialog"><div class="dialog-heading"><h2 id="dialog-title">조작 방법</h2><button id="close-dialog" aria-label="닫기">×</button></div><div class="dialog-body" id="dialog-body"></div></dialog>
-<script type="module" src="./mode2.js?v=9"></script>
+<script type="module" src="./mode2.js?v=11"></script>
 <script type="module" src="./site-footer.js?v=2"></script>
 </body></html>

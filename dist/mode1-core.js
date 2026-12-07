@@ -58,13 +58,21 @@ export class TargetDwell{
  reset(){this.id=null;this.elapsed=0;this.lastSeen=null;this.lastUpdate=null;this.latched=false;}
  update(id,now){
   if(this.lastSeen!==null&&now-this.lastSeen>180)this.reset();
-  if(!id){this.lastUpdate=null;return {progress:this.elapsed/700};}
+  if(id===null||id===undefined||id===''){this.lastUpdate=null;return {progress:this.elapsed/700,selected:false,selectedId:null,latched:this.latched};}
   if(id!==this.id){this.reset();this.id=id;}
   if(this.lastUpdate!==null)this.elapsed=Math.min(700,this.elapsed+Math.max(0,now-this.lastUpdate));
   this.lastSeen=now;this.lastUpdate=now;
   const selected=this.elapsed>=700&&!this.latched;if(selected)this.latched=true;
-  return {progress:this.elapsed/700,selected};
+  return {progress:this.elapsed/700,selected,selectedId:selected?this.id:null,latched:this.latched};
  }
+}
+// Selection is a separate route. Raw finger shape is never permission to select
+// while manipulating the model, pinching, paused, or receiving unreliable frames.
+export function pointingHand(result,{mode='assembly',blocked=false}={}){
+ if(blocked||mode!=='assembly'||result.pose)return null;
+ if(result.status&&!['assembly','pointing','selected','point-outside','no-zones','many-pointers'].includes(result.status))return null;
+ const hands=result.hands||[];if(hands.some(h=>h.pinching||h.nearPinch))return null;
+ const pointers=hands.filter(h=>h.pointing);return pointers.length===1?pointers[0]:null;
 }
 export function zoneAtPoint(point,zones){
  const hits=zones.filter(z=>point.x>=z.x&&point.x<=z.x+z.w&&point.y>=z.y&&point.y<=z.y+z.h);
@@ -126,10 +134,11 @@ export class GestureController{
   }
   this.baseline=null;this.candidate=null;this.needsRelease=false;
   const pointers=hands.filter(h=>h.pointing);
-  if(pointers.length!==1){this.dwell.update(null,now);return {hands,status:pointers.length>1?'many-pointers':'assembly'};}
-  const point=pointers[0].tip,zone=zoneAtPoint(point,zones);
+  const pointer=pointingHand({hands},{mode,blocked});
+  if(!pointer){if(hands.some(h=>h.pinching||h.nearPinch))this.dwell.reset();else this.dwell.update(null,now);return {hands,status:pointers.length>1?'many-pointers':'assembly'};}
+  const point=pointer.tip,zone=zoneAtPoint(point,zones);
   if(!zone){this.dwell.update(null,now);return {hands,point,status:zones.length?'point-outside':'no-zones'};}
   const dwell=this.dwell.update(zone.id,now);
-  return {hands,point,zone,progress:dwell.progress,...(dwell.selected?{selected:zone}:{}),status:dwell.selected?'selected':'pointing'};
+  return {hands,point,zone,progress:dwell.progress,...(dwell.selected?{selected:zone}:{}),status:dwell.latched?'selected':'pointing'};
  }
 }

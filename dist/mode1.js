@@ -1,14 +1,14 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=4';
+import {updateGestureMeter} from './gesture-feedback.js?v=5';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=11';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=12';
 import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=2';
 import {HandService} from './hand-service.js?v=3';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart} from './guide-assist.js';
 import {createPartScanner} from './part-scanner.js?v=2';
-import {createInputDock} from './handsfree-ui.js?v=4';
+import {createInputDock} from './handsfree-ui.js?v=6';
 const $=s=>document.querySelector(s);
 const requestedSet=new URLSearchParams(location.search).get('set');
 const set=requestedSet==='60482'?SET_60482:null;
@@ -20,7 +20,7 @@ let stream=null,cameraPending=false,recognition=null,restartTimer=null,toastTime
 const gestures=new GestureController();
 const service=new HandService(onHands,onModelStatus);
 state.assistOpen=false;state.checkResult=null;state.reviews={};state.paused=false;
-const dock=createInputDock({onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else await prepare();update();},onPause:()=>setPaused(!state.paused),onCommand:text=>command(text)});
+const dock=createInputDock({onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else await prepare();update();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
 const current=()=>STEPS[state.step];
 let guideDisplay='model',instructionIndex=0,modelUnavailable=false,referenceCollapsed=false;
 const needs=()=>current().needs||[{part:current().part,qty:current().qty}];
@@ -53,13 +53,13 @@ function say(text){
 }
 function paint(){if(!modelUnavailable)paintGuideModel($('#model'),modelOptions());}
 function update(){
- dock.update({mode:state.mode,mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused});
+ dock.update({mode:state.mode,mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused,canControl:!modelUnavailable});
  const step=current();$('#step-count').textContent=`${state.step+1} / ${STEPS.length}`;
  $('#step-label').textContent=`조립 단계 ${state.step+1}`;$('#step-title').textContent=step.title;$('#step-description').textContent=step.text;$('#step-why').textContent=step.why;
  $('#needed-part').textContent=set?`공식 설명서 ${step.pages.join('–')}쪽`:`${PARTS[step.part].name} × ${step.qty}`;
  $('#progress').style.width=`${(state.step+1)/STEPS.length*100}%`;$('#previous').disabled=state.step===0;$('#next').textContent=state.step===STEPS.length-1?'조립 마치기':'다음 단계';
  const control=state.mode==='control';$('.mode-bar').classList.toggle('controlling',control);$('#mode-name').textContent=control?'가이드 조작':'조립하기';$('#mode-description').textContent=control?'엄지와 검지 끝을 맞대고 손을 움직이세요. 손끝을 떼면 모델이 멈춰요.':'블록을 집거나 움직여도 모델은 돌아가지 않아요.';
- $('#toggle-mode').textContent=control?'조립으로 돌아가기':'모델 조작 켜기';$('#toggle-mode').setAttribute('aria-pressed',String(control));
+ $('#toggle-mode').textContent=control?'회전 잠그기':'회전 잠금 해제';$('#toggle-mode').setAttribute('aria-pressed',String(control));
  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));
  $('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;
  $('#selected-part').textContent=state.selected?PARTS[state.selected].name:'부품을 선택해 주세요';$('#selection-source').textContent=state.selected?state.source:state.pending?'질문을 받았어요. 확인할 부품을 가리키거나 화면에서 고르세요.':'등록한 자리를 검지로 약 0.7초 가리켜주세요.';
@@ -82,7 +82,7 @@ function modal(title,body,actions=''){
  $('#dialog').querySelectorAll('canvas[data-part]').forEach(c=>paintModel(c,{part:c.dataset.part}));gestures.reset();
 }
 function closeModal(){const wasOpen=$('#dialog').open;if(wasOpen)$('#dialog').close();registrationRect=null;gestures.reset();if(wasOpen&&returnFocus?.isConnected)returnFocus.focus({preventScroll:true});}
-function setMode(mode){if(modelUnavailable&&mode==='control'){say('3D 화면을 사용할 수 없어요. 공식 설명서로 이어가주세요.');return;}if(set&&mode==='control')guideDisplay='model';state.mode=mode;state.drawing=false;gestures.reset();log('입력 모드',mode);say(mode==='control'?'모델 조작을 켰어요. 엄지와 검지 끝을 맞대고 손을 움직이세요. 양손으로 같은 동작을 하며 벌리면 부품이 펼쳐져요.':'조립 모드예요. 화면은 고정되니 편하게 블록을 연결하세요.');update();}
+function setMode(mode){if(modelUnavailable&&mode==='control'){say('3D 화면을 사용할 수 없어요. 공식 설명서로 이어가주세요.');return;}if(mode==='control')scanner.close();if(set&&mode==='control')guideDisplay='model';state.mode=mode;state.drawing=false;gestures.reset();log('입력 모드',mode);say(mode==='control'?'모델 조작을 켰어요. 엄지와 검지 끝을 맞대고 손을 움직이세요. 양손으로 같은 동작을 하며 벌리면 부품이 펼쳐져요.':'조립 모드예요. 화면은 고정되니 편하게 블록을 연결하세요.');update();}
 function setView(view){
  if(set)guideDisplay='model';
  if(view==='front'){state.pose.angle=0;state.pose.pitch=0;}if(view==='back'){state.pose.angle=Math.PI;state.pose.pitch=.12;}if(view==='side'){state.pose.angle=Math.PI/2;state.pose.pitch=0;}if(view==='top'){state.pose.angle=0;state.pose.pitch=Math.PI/2;}if(view==='free'){state.pose.angle=-.7;state.pose.pitch=.48;}
@@ -217,7 +217,7 @@ function startMic(){
   try{rec.start();}catch(error){stopMic();toast('음성을 켜지 못했어요. ‘글로 질문하기’를 열어 입력하세요.');}
  };begin();
 }
-function stopMic(){state.mic=false;clearTimeout(restartTimer);const rec=recognition;recognition=null;if(rec){rec.onend=null;rec.abort();}$('#speech-status').textContent='음성 꺼짐';$('#mic-toggle').textContent='음성 켜기';$('#mic-toggle').setAttribute('aria-pressed','false');dock.update({mode:state.mode,mic:false,camera:!!stream,hands:service.ready,paused:state.paused});}
+function stopMic(){state.mic=false;clearTimeout(restartTimer);const rec=recognition;recognition=null;if(rec){rec.onend=null;rec.abort();}$('#speech-status').textContent='음성 꺼짐';$('#mic-toggle').textContent='음성 켜기';$('#mic-toggle').setAttribute('aria-pressed','false');dock.update({mode:state.mode,mic:false,camera:!!stream,hands:service.ready,paused:state.paused,canControl:!modelUnavailable});}
 function help(){modal('조립하면서 가이드를 조작해요',`<ol><li><strong>조립할 부품 준비</strong><br>${set?'60482 소방차의 실제 부품을 준비하세요. 부품번호는 공식 설명서 62–63쪽을 기준으로 표시해요.':'2 × 4 블록 2개, 2 × 2 블록 3개를 준비해 주세요.'}</li><li><strong>카메라와 부품 자리 준비</strong><br>부품을 펼치고 카메라를 고정하세요. ‘실제 부품 자리 등록’에서 영역과 종류를 지정하면 검지로 가리켜 선택할 수 있어요.</li><li><strong>궁금한 점 질문</strong><br>음성을 켜고 “이거 맞아?”, “어디에 끼워?”라고 말해 주세요. 질문을 먼저 해도 대상을 선택할 때까지 기다려요.</li><li><strong>공간 구조 확인</strong><br>“모델 돌릴게”로 전환한 뒤 한 손 집기로 회전, 두 손 집기로 분해도를 조작해요. “정면”, “옆에서 보여줘”, “위에서 보여줘”로 시점을 고정할 수도 있어요.</li><li><strong>조립으로 돌아가기</strong><br>“조립할게”라고 말한 뒤 실제 블록을 연결하세요. “연결했어”라고 말하면 다음 단계로 이동해요.</li></ol><p>인식이 어려우면 버튼·모델 드래그·직접 입력으로 같은 기능을 사용할 수 있어요.</p>`,'<button class="primary" data-close>조립 시작하기</button>');}
 function scope(){modal('이번 시제품의 작동 범위',`<dl class="capabilities"><dt>실제 작동</dt><dd>기기 내 AI 사진 분석과 부품 후보 제안, 카메라 손 관절 인식, 모드에 따른 회전·분해도 제스처, 등록한 자리 가리키기, 고정 시점, 브라우저 음성 명령, 현재 단계에 따른 비교·연결 안내, 60482 전체 28단계의 3D 조립 구조, 연결 동작 재생, 설명서 QR·사진 읽기</dd><dt>직접 확인</dt><dd>사진의 시각 특징을 세트의 부품 사진·모델과 비교해 후보를 제안합니다. 비슷한 후보와 최종 종류는 직접 확인합니다. 실제 연결 완료는 사용자가 확인합니다.</dd><dt>포함하지 않음</dt><dd>QR에서 3D 모델 자동 추출, 공식 CAD 수준의 세부 형상, 세트 밖의 임의 부품 식별, 실물 회전 자동 동기화, 완성 상태 자동 판정, 생성형 AI 답변</dd><dt>사용 환경</dt><dd>카메라·음성은 보안 연결과 브라우저 지원·권한이 필요해요. 손 인식은 기기에서 처리하며, 음성 인식은 브라우저 제공 서비스를 사용해요.</dd><dt>기록</dt><dd>현재 탭에서만 진행 상태를 유지해요. 카메라 사진·녹음·부품 배치는 서버에 저장하지 않아요.</dd></dl>`,'<button class="primary" data-close>확인</button>');}
 

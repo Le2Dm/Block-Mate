@@ -16,12 +16,12 @@ export function gestureFeedback(result,{mode='assembly',creative=false}={}){
   pointing:'가리킨 곳을 확인 중이에요. 원이 찰 때까지 유지하세요.',
   selected:'부품을 선택했어요. 다른 부품을 고르려면 손을 옮기세요.',
   'point-outside':'검지 끝을 등록한 부품 자리 안으로 옮겨주세요.',
-  'no-zones':creative?'검지 끝으로 3D 모델의 부분을 가리켜주세요.':'먼저 “실제 부품 자리 등록”에서 가리킬 자리를 정해 주세요.',
+  'no-zones':creative?'검지 끝으로 3D 모델의 부분을 가리켜주세요.':'부품은 화면에서 골라도 좋아요. 모델을 돌리려면 ‘회전 잠금 해제’를 눌러 주세요.',
   'many-pointers':'한 손의 검지로 가리키세요. 다른 손은 내려 주세요.'
  };
  let text=messages[result.status];
  if(!text&&mode==='control')text=hands.some(h=>h.nearPinch)?'엄지와 검지 끝을 조금 더 가까이 붙여주세요.':'엄지와 검지 끝을 맞대고 움직여주세요. 다른 손가락은 편하게 두세요.';
- if(!text)text=hands.some(h=>h.pinching)?'지금은 회전 잠금 상태예요. “모델 돌릴게”로 전환해 주세요.':'검지를 펴고 다른 손가락은 가볍게 구부려 가리켜주세요.';
+ if(!text)text=hands.some(h=>h.pinching)?'회전이 잠겨 있어요. ‘회전 잠금 해제’를 누르면 손으로 돌릴 수 있어요.':'지금은 조립 상태예요. 모델을 돌리려면 ‘회전 잠금 해제’를 눌러 주세요.';
  const progress=result.status==='pinch-start'?result.activation:result.status==='pointing'?result.progress:null;
  return {text,progress,active:['rotate','explode','selected'].includes(result.status)};
 }

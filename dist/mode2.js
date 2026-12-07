@@ -1,9 +1,9 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=4';
+import {updateGestureMeter} from './gesture-feedback.js?v=5';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
-import {createInputDock} from './handsfree-ui.js?v=4';
+import {createInputDock} from './handsfree-ui.js?v=6';
 import {CreativeModel} from './create-3d.js?v=2';
 import {HandService} from './hand-service.js?v=3';
-import {GestureController,TargetDwell,containedVideoRect,clamp} from './mode1-core.js?v=11';
+import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp} from './mode1-core.js?v=12';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultPose=()=>({angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1});
@@ -11,8 +11,8 @@ const state={inventory:{...INITIAL_STOCK},confirmed:false,phase:'stock',config:n
 let model=null,candidateModels=[],candidates=[],stream=null,cameraPending=false,cameraGeneration=0,recognition=null,restartTimer,drag=null,lastCommand='',lastCommandAt=0,speaking=false,voiceGeneration=0;
 const gestures=new GestureController(),targetDwell=new TargetDwell();
 state.paused=false;state.recovery=[];
-const dock=createInputDock({creative:true,onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else if(!service.ready)await service.start($('#video'));updateDock();},onPause:()=>setPaused(!state.paused),onCommand:text=>command(text)});
-function updateDock(){dock.update({mode:state.config?state.mode:'assembly',mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused});}
+const dock=createInputDock({creative:true,onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else if(!service.ready)await service.start($('#video'));updateDock();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
+function updateDock(){dock.update({mode:state.config?state.mode:'assembly',mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused,canControl:!!state.config});}
 function setPaused(value){state.paused=value;gestures.reset();targetDwell.reset();$('#model-cursor').hidden=true;updateDock();say(value?'동작과 진행 명령을 잠시 멈췄어요. “계속할게”로 이어갈 수 있어요.':'입력을 다시 켰어요. 현재 모습에서 계속하세요.');}
 try{model=new CreativeModel($('#creative-model'));}catch{ $('#model-tip').textContent='3D를 시작하지 못했어요. 다른 브라우저 또는 그래픽 설정을 확인해 주세요.';}
 $('#creative-model').addEventListener('model-error',()=>say('3D 화면을 불러오지 못했어요. 페이지를 새로고침하세요.'));
@@ -41,7 +41,7 @@ function recommend(){
 function choose(id){if(state.paused){say('먼저 “계속할게”라고 말해 주세요.');return;}
  const c=CANDIDATES.find(c=>c.id===id);if(!c)return;if(shortages(c.config,state.inventory).length){say('이 작품은 부품이 부족해요. 보유 목록을 수정하거나 다른 작품을 선택해 주세요.');return;}
  state.config={...c.config};state.selected=null;state.proposal=null;state.pending=null;state.recovery=[];state.history=[];state.completed=false;state.phase='edit';state.mode='control';state.pose=defaultPose();state.step=0;$('#editor').hidden=false;$('#candidate-section').hidden=true;
- document.querySelectorAll('[data-candidate-card]').forEach(el=>el.classList.toggle('selected',el.dataset.candidateCard===id));update();say(`${c.name}에서 시작해요. 차체를 가리키며 “여기를 더 길게 해줘”라고 말해 보세요.`);$('#editor').scrollIntoView({block:'start',behavior:'smooth'});
+ document.querySelectorAll('[data-candidate-card]').forEach(el=>el.classList.toggle('selected',el.dataset.candidateCard===id));update();say(`${c.name}에서 시작해요. 돌려 보려면 손끝을 맞대세요. 부분을 고를 땐 회전을 잠근 뒤 가리키거나 화면을 눌러 주세요.`);$('#editor').scrollIntoView({block:'start',behavior:'smooth'});
 }
 function selectTarget(target,source='화면 선택'){if(state.paused){say('먼저 “계속할게”라고 말해 주세요.');return;}
  if(!state.config||!GROUPS[target])return;
@@ -89,7 +89,7 @@ function update(){
  if(state.proposal){const p=state.proposal;$('#proposal').innerHTML=`<span class="change-tag">적용 전 미리보기</span><h3>${esc(p.label||changeLabel(p.action))}</h3><p>확인한 보유 블록으로 변경할 수 있어요.</p>${p.before?`<div class="before-after"><figure><img src="${p.before}" alt="변경 전 자동차"><figcaption>변경 전</figcaption></figure><figure><img src="${p.after}" alt="변경 후 자동차"><figcaption>변경 후</figcaption></figure></div>`:''}<ul>${p.delta.map(d=>`<li>${d.delta>0?'추가로 사용':'다시 남는 부품'}: ${STOCK[d.id].name} ${Math.abs(d.delta)}개</li>`).join('')}</ul><div><button id="apply-change" class="primary">이 모습 적용하기</button><button id="cancel-change" class="secondary">취소</button></div>`;}
  $('#history-text').textContent=state.history.length?state.history.map((h,i)=>`${i+1}. ${h.label}`).join(' · '):'차체 길이와 지붕을 바꿔 보세요.';$('#undo').disabled=!state.history.length;
  $('#build-availability').textContent=missing.length?'부족한 부품: '+missingText(missing):`보유 블록으로 조립 가능 · ${Object.entries(state.inventory).reduce((sum,[id,n])=>sum+n-(req[id]||0),0)}개 남아요.`;$('#start-build').disabled=!!missing.length;
- $('#control-label').textContent=state.mode==='control'?'모델 조작 중':'조립 중 · 회전 잠금';$('#toggle-control').disabled=false;$('#toggle-control').textContent=state.mode==='control'?'조립으로 돌아가기':'모델 조작 켜기';$('#toggle-control').setAttribute('aria-pressed',String(state.mode==='control'));
+ $('#control-label').textContent=state.mode==='control'?'모델 조작 중':'조립 중 · 회전 잠금';$('#toggle-control').disabled=false;$('#toggle-control').textContent=state.mode==='control'?'회전 잠그기':'회전 잠금 해제';$('#toggle-control').setAttribute('aria-pressed',String(state.mode==='control'));
  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=Math.round(state.pose.exploded*100)+'%';
  if(isBuild){const steps=buildSteps(state.config),step=steps[state.step];$('#build-progress').textContent=state.completed?'조립 안내 완료':`${state.step+1} / ${steps.length}`;$('#build-title').textContent=state.completed?'자동차 조립 안내를 마쳤어요.':step.title;$('#build-text').textContent=state.completed?'실제 블록이 단단히 연결됐는지, 바퀴가 잘 돌아가는지 확인하세요.':step.text;$('#progress').style.width=(state.completed?100:(state.step+1)/steps.length*100)+'%';$('#build-parts').innerHTML=state.completed?'':`<ul>${Object.entries(pieces(state.config).filter(p=>p.step===state.step).reduce((r,p)=>(r[p.part]=(r[p.part]||0)+1,r),{})).map(([id,n])=>`<li>${STOCK[id].name} ${n}개</li>`).join('')}</ul>`;$('#previous').disabled=state.step===0&&!state.completed;$('#next').hidden=state.completed;$('#next').textContent=state.step===steps.length-1?'조립 마치기':'다음 단계';}
  paint();
@@ -146,14 +146,14 @@ function handsResult(landmarks,time,tracking={}){
  const cursor=$('#model-cursor');
  const blocked=state.paused||!state.config||!['edit','build'].includes(state.phase)||$('#dialog').open||!!drag;
  const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked});
- const pointers=result.hands.filter(h=>h.pointing);
+ const pointer=pointingHand(result,{mode:state.mode,blocked});
  if(result.pose){Object.assign(state.pose,result.pose);$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=Math.round(state.pose.exploded*100)+'%';paint();}
  let feedbackResult=result;
- if(!blocked&&state.phase==='edit'&&pointers.length===1){const tip=pointers[0].tip,x=1-tip.x,y=tip.y,target=model?.pick(x,y);cursor.hidden=false;cursor.style.left=x*100+'%';cursor.style.top=y*100+'%';
+ if(state.phase==='edit'&&pointer){const tip=pointer.tip,x=1-tip.x,y=tip.y,target=model?.pick(x,y);cursor.hidden=false;cursor.style.left=x*100+'%';cursor.style.top=y*100+'%';
   const dwell=targetDwell.update(target,time);cursor.querySelector('span').textContent=target?`${GROUPS[target]} · ${Math.round(dwell.progress*100)}%`:'모델을 가리켜주세요';
-  feedbackResult={...result,status:target?'pointing':'no-zones',progress:dwell.progress};
-  if(dwell.selected){selectTarget(target,'검지로 가리키기');feedbackResult.status='selected';}
- }else{cursor.hidden=true;if(blocked)targetDwell.reset();else targetDwell.update(null,time);}
+  feedbackResult={...result,status:target?(dwell.latched?'selected':'pointing'):'no-zones',progress:dwell.progress};
+  if(dwell.selectedId!==null){selectTarget(dwell.selectedId,'검지로 가리키기');feedbackResult.status='selected';}
+ }else{cursor.hidden=true;if(blocked||state.mode==='control'||result.hands.some(h=>h.pinching||h.nearPinch))targetDwell.reset();else targetDwell.update(null,time);}
  $('#hand-status').textContent=updateGestureMeter($('#gesture-feedback'),feedbackResult,{mode:state.mode,creative:true});
 }
 const service=new HandService(handsResult,(status,message)=>{updateDock();if(status==='loading')$('#hand-status').textContent='손 인식 모델을 준비하고 있어요…';if(status==='error')$('#hand-status').textContent=message||'손 인식을 준비하지 못했어요. 카메라를 껐다 다시 켜주세요.';});
