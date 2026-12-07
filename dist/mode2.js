@@ -1,9 +1,10 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=6';
+import {updateGestureMeter} from './gesture-feedback.js?v=7';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
-import {createInputDock} from './handsfree-ui.js?v=7';
+import {createInputDock} from './handsfree-ui.js?v=9';
 import {CreativeModel} from './create-3d.js?v=2';
 import {HandService} from './hand-service.js?v=3';
-import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp} from './mode1-core.js?v=13';
+import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp,parseGuideCommand} from './mode1-core.js?v=15';
+import {listenForStepQuestion} from './guide-assist.js?v=2';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultPose=()=>({angle:-.7,pitch:.48,view:'free',exploded:0,zoom:1});
@@ -12,7 +13,7 @@ let model=null,candidateModels=[],candidates=[],stream=null,cameraPending=false,
 const gestures=new GestureController(),targetDwell=new TargetDwell();
 state.paused=false;state.recovery=[];
 const dock=createInputDock({gestures,onCalibrate:()=>{if(!stream||!state.config||state.paused)return false;targetDwell.reset();$('#model-cursor').hidden=true;gestures.startPinchCalibration();return true;},creative:true,onStart:async()=>{if(!state.mic)startMic();if(!stream)await cameraStart();else if(!service.ready)await service.start($('#video'));updateDock();},onPause:()=>setPaused(!state.paused),onControl:enabled=>{if(!state.paused)setMode(enabled?'control':'assembly');},onCommand:text=>command(text)});
-function updateDock(){dock.update({mode:state.config?state.mode:'assembly',mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused,canControl:!!state.config});}
+function updateDock(){dock.update({mode:state.config?state.mode:'assembly',mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused,canControl:!!state.config,stepActions:state.phase==='build'&&!state.completed});}
 function setPaused(value){state.paused=value;gestures.reset();targetDwell.reset();$('#model-cursor').hidden=true;updateDock();say(value?'동작과 진행 명령을 잠시 멈췄어요. “계속할게”로 이어갈 수 있어요.':'입력을 다시 켰어요. 현재 모습에서 계속하세요.');}
 try{model=new CreativeModel($('#creative-model'));}catch{ $('#model-tip').textContent='3D를 시작하지 못했어요. 다른 브라우저 또는 그래픽 설정을 확인해 주세요.';}
 $('#creative-model').addEventListener('model-error',()=>say('3D 화면을 불러오지 못했어요. 페이지를 새로고침하세요.'));
@@ -106,7 +107,7 @@ function moveStep(delta){
  if(state.phase!=='build'){say('“조립 시작”으로 단계별 가이드를 시작해 주세요.');return;}
  const steps=buildSteps(state.config);if(state.completed&&delta>0)return;
  if(state.completed){state.completed=false;state.step=steps.length-1;}else if(state.step+delta>=steps.length){state.completed=true;}else state.step=clamp(state.step+delta,0,steps.length-1);
- state.mode='assembly';state.pose.exploded=0;gestures.reset();targetDwell.reset();update();say(state.completed?'자동차 조립 안내를 마쳤어요. 실제 연결 상태를 확인해 주세요.':steps[state.step].text);
+ state.pose.exploded=0;gestures.reset();targetDwell.reset();update();say(state.completed?'자동차 조립 안내를 마쳤어요. 실제 연결 상태를 확인해 주세요.':steps[state.step].text);
 }
 function setMode(mode){if(!state.config){say('먼저 작품을 선택해 주세요.');return;}state.mode=mode;gestures.reset();targetDwell.reset();update();say(mode==='control'?'모델 조작을 켰어요. 엄지·검지 끝을 맞댄 채 손 전체를 움직이면 회전하고, 손끝을 떼면 멈춰요.':'실제 조립으로 돌아왔어요. 손동작이 모델을 돌리지 않아요.');}
 function setView(view){state.pose.view=view;state.pose.angle=-.7;state.pose.pitch=.48;gestures.reset();targetDwell.reset();update();}
@@ -118,6 +119,7 @@ function command(value,voice=false){
  if(controlIntent.type==='pause'){setPaused(true);return;}
  if(controlIntent.type==='resume'){setPaused(false);return;}
  if(state.paused){say('잠시 멈춘 상태예요. “계속할게”라고 말해 주세요.');return;}
+ if(state.phase==='build'&&!state.completed&&['explain','where','compare'].includes(parseGuideCommand(text))){const step=buildSteps(state.config)[state.step];say(`${state.step+1}단계: ${step.text}`);return;}
  const alternative=text.replace(/\s/g,'').match(/(첫번째|1번|두번째|2번|세번째|3번)대안/);
  if(alternative){const index=/첫|1/.test(alternative[1])?0:/두|2/.test(alternative[1])?1:2;previewAlternative(index);return;}
  if(/부품.*확인했|목록.*확인했/.test(text)){confirmStock();return;}
@@ -145,7 +147,10 @@ function handsResult(landmarks,time,tracking={}){
  for(const hand of landmarks){ctx.strokeStyle='#005ad2';ctx.lineWidth=2;for(const[a,b]of[[0,5],[5,9],[9,13],[13,17],[17,0],[5,6],[6,7],[7,8],[0,1],[1,2],[2,3],[3,4]]){ctx.beginPath();ctx.moveTo(r.x+(1-hand[a].x)*r.w,r.y+hand[a].y*r.h);ctx.lineTo(r.x+(1-hand[b].x)*r.w,r.y+hand[b].y*r.h);ctx.stroke();}}
  const cursor=$('#model-cursor');
  const blocked=state.paused||!state.config||!['edit','build'].includes(state.phase)||$('#dialog').open||!!drag;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked});
+ const inStep=state.phase==='build'&&!state.completed;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked,allowNext:inStep,allowQuestion:inStep});
+ if(result.action==='next'){targetDwell.reset();cursor.hidden=true;moveStep(1);return;}
+ if(result.action==='question')listenForStepQuestion({step:state.step+1,cancelSpeech:()=>{++voiceGeneration;speaking=false;window.speechSynthesis?.cancel();},startListening:startMic,isListening:()=>state.mic,showPrompt:text=>$('#feedback').textContent=text});
  const pointer=pointingHand(result,{mode:state.mode,blocked});
  if(result.pose){Object.assign(state.pose,result.pose);$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=Math.round(state.pose.exploded*100)+'%';paint();}
  dock.updateGesture(result);let feedbackResult=result;
@@ -153,7 +158,7 @@ function handsResult(landmarks,time,tracking={}){
   const dwell=targetDwell.update(target,time);cursor.querySelector('span').textContent=target?`${GROUPS[target]} · ${Math.round(dwell.progress*100)}%`:'모델을 가리켜주세요';
   feedbackResult={...result,status:target?(dwell.latched?'selected':'pointing'):'no-zones',progress:dwell.progress};
   if(dwell.selectedId!==null){selectTarget(dwell.selectedId,'검지로 가리키기');feedbackResult.status='selected';}
- }else{cursor.hidden=true;if(blocked||state.mode==='control'||result.hands.some(h=>h.pinching||h.nearPinch))targetDwell.reset();else targetDwell.update(null,time);}
+ }else{cursor.hidden=true;if(blocked||state.mode==='control'||result.assemblyAction||result.hands.some(h=>h.pinching||h.nearPinch))targetDwell.reset();else targetDwell.update(null,time);}
  $('#hand-status').textContent=updateGestureMeter($('#gesture-feedback'),feedbackResult,{mode:state.mode,creative:true});
 }
 const service=new HandService(handsResult,(status,message)=>{updateDock();if(status==='loading')$('#hand-status').textContent='손 인식 모델을 준비하고 있어요…';if(status==='error')$('#hand-status').textContent=message||'손 인식을 준비하지 못했어요. 카메라를 껐다 다시 켜주세요.';});
@@ -165,6 +170,7 @@ async function cameraStart(){
 }
 function cameraStop(){++cameraGeneration;cameraPending=false;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;$('#video').hidden=true;$('#hand-overlay').hidden=true;$('#camera-placeholder').hidden=false;$('#camera-state').textContent='카메라 꺼짐';$('#camera-toggle').textContent='카메라 켜기';$('#camera-toggle').disabled=false;$('#model-cursor').hidden=true;gestures.reset();targetDwell.reset();updateDock();}
 function startMic(){
+ if(state.mic)return;
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){say('이 브라우저에서는 음성 입력을 사용할 수 없어요. ‘글로 질문하기’를 열어 입력하세요.');return;}
  state.mic=true;$('#mic-toggle').textContent='음성 끄기';$('#mic-toggle').setAttribute('aria-pressed','true');updateDock();
  const begin=()=>{if(!state.mic||document.hidden||recognition)return;const rec=recognition=new Speech();rec.lang='ko-KR';rec.continuous=true;rec.interimResults=true;

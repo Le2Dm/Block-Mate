@@ -1,0 +1,123 @@
+/* A quiet assembly workspace: model first, one step card, tools on demand. */
+.focused-guide{background:#f7f8fa;color:#17212e}
+.focused-guide .site-header{height:64px;min-height:64px;padding:0 28px;gap:32px}
+.focused-guide main{max-width:1500px;padding:24px 28px 48px}
+.focused-guide .page-title{margin:0 0 16px;gap:20px;align-items:center}
+.focused-guide .page-title h1{font-size:24px;line-height:1.35;letter-spacing:-.7px;margin:0}
+.focused-guide .page-title h1 br{display:none}
+.focused-guide .page-title .eyebrow,.focused-guide .page-title .step-counter>span{display:none}
+.focused-guide .page-title p{font-size:13px;line-height:1.5;margin:6px 0 0;color:#687383}
+.focused-guide .step-counter strong{font-size:20px;font-weight:700;white-space:nowrap}
+.focused-guide .input-dock{background:#fff;border:1px solid #e3e7ed;border-radius:12px;margin:0 0 20px}
+.focused-guide .dock-main{padding:10px 14px;flex-wrap:nowrap;gap:16px;min-height:60px}
+.focused-guide .dock-main>div:first-child{flex:1;flex-basis:auto}
+.focused-guide .dock-main strong{font-size:13px;margin:0;white-space:nowrap}
+.focused-guide .dock-devices{flex-direction:row;gap:12px;font-size:12px;margin:0}
+.focused-guide .dock-actions{width:auto;flex-wrap:nowrap;gap:10px}
+.focused-guide .dock-actions>button{font-size:13px;min-height:36px;padding:8px 14px;flex:none}
+.focused-guide .workspace,.focused-guide .generic-layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;align-items:start;gap:20px}
+.focused-guide .panel{border:1px solid #e3e7ed;border-radius:12px;background:#fff}
+.focused-guide .model-panel,.focused-guide .generic-model{min-width:0;position:sticky;top:16px}
+.focused-guide .panel-heading.rotation-heading{padding:12px 16px!important;min-height:60px;gap:8px!important}
+.focused-guide .panel-heading h2{font-size:15px}
+.focused-guide .rotation-lock-button{font-size:13px!important;min-height:36px!important;padding:8px 12px!important;flex-basis:auto!important;width:auto!important}
+.focused-guide #reset-view{font-size:12px}
+.focused-guide .model-stage,.focused-guide.set-guide .model-stage,.focused-guide .generic-stage{height:clamp(400px,57vh,650px);display:block;background:#f1f4f8;position:relative}
+.focused-guide .model-viewport{width:100%;height:100%}
+.focused-guide .model-legend{font-size:12px;top:14px;left:14px;background:#ffffffdb;border:0;color:#48615b}
+.focused-guide .reference-card{position:absolute;right:12px;bottom:12px;width:160px;margin:0;z-index:3}
+.focused-guide .reference-collapsed .reference-card{width:136px}
+.focused-guide .reference-heading strong{white-space:nowrap;font-size:12px}
+.focused-guide .model-viewport .model-zoom{left:14px;right:auto;bottom:14px}
+.focused-guide .generic-legend{font-size:12px;padding:10px 16px;color:#647080}
+.focused-guide .guide-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.focused-guide .step-content,.focused-guide .generic-steps{padding:20px;border:0}
+.focused-guide .generic-steps{border:1px solid #e3e7ed}
+.focused-guide .step-meta{font-size:12px;color:#6b7787;margin:0 0 10px;gap:8px}
+.focused-guide .step-content h2,.focused-guide .generic-steps h2{font-size:21px;line-height:1.5;margin:0 0 10px;letter-spacing:-.5px}
+.focused-guide .step-content>#step-description,.focused-guide #step-instruction{font-size:14px;line-height:1.85;margin:0 0 16px;color:#475569}
+.focused-guide .required-parts{padding:0;margin:16px 0;border:0}
+.focused-guide .required-parts h3,.focused-guide .generic-steps h3{font-size:12px;margin:0 0 8px;color:#647080;font-weight:600}
+.focused-guide #required-part-list{grid-template-columns:1fr;gap:8px}
+.focused-guide .needed-part{border-radius:8px;padding:8px;gap:10px;background:#fafbfc}
+.focused-guide .needed-part .part-photo{width:42px;height:42px;background:transparent}
+.focused-guide .needed-part strong{font-size:13px;line-height:1.5}
+.focused-guide .needed-part small{font-size:11px;line-height:1.5}
+.focused-guide .progress-track{height:4px;margin:16px 0;background:#edf0f4}
+.focused-guide .progress-track>span{background:#0067bd}
+.focused-guide .step-actions{display:grid;grid-template-columns:1fr 1.4fr;margin:16px 0 0;gap:8px}
+.focused-guide .step-actions button{min-height:44px;font-size:14px;padding:10px}
+.focused-guide .step-actions #where{grid-column:1/-1;grid-row:2;border:0;color:#0067bd;background:none;min-height:36px}
+.focused-guide .step-actions #next{grid-column:2;grid-row:1}
+.focused-guide .step-actions #previous{grid-column:1;grid-row:1}
+.focused-guide .guide-step-more{margin-top:16px;border-top:1px solid #edf0f4;padding-top:12px}
+.focused-guide .guide-step-more summary,.focused-guide .guide-camera-tools>summary,.focused-guide .guide-source-tools>summary,.focused-guide .usage-details>summary{font-size:13px;color:#667488;cursor:pointer;line-height:1.7}
+.focused-guide .guide-step-more p,.focused-guide .guide-step-more label{font-size:13px;line-height:1.8;margin:12px 0}
+.focused-guide .guide-step-more #step-flow{margin-top:12px}
+.focused-guide .guide-step-more .step-flow li{font-size:11px;padding:6px 3px}
+.focused-guide .assistant{border:1px solid #e3e7ed;border-radius:12px;background:#fff;padding:16px;margin:0}
+.focused-guide .assistant-main{display:flex;align-items:flex-start;gap:12px}
+.focused-guide .assistant-main>div{flex:1;min-width:0;flex-basis:auto}
+.focused-guide .assistant-label{font-size:13px;margin-bottom:8px}
+.focused-guide .assistant-label span{font-size:11px}
+.focused-guide #feedback{font-size:13px;line-height:1.8;margin:0;color:#475569}
+.focused-guide .assistant-main>#mic-toggle{font-size:12px;min-height:34px;padding:6px 9px;margin:0;white-space:nowrap}
+.focused-guide .input-options{margin-top:12px;padding-top:10px;border-top:1px solid #edf0f4}
+.focused-guide .input-options summary{font-size:12px;color:#667488}
+.focused-guide #command-form{flex-wrap:wrap;gap:8px}
+.focused-guide #command{font-size:14px;min-width:0;flex-basis:100%}
+.focused-guide .guide-camera-tools,.focused-guide .guide-source-tools,.focused-guide .usage-details{border:1px solid #e3e7ed;border-radius:10px;background:#fff;padding:12px 16px;margin:0}
+.focused-guide .guide-camera-tools>.camera-panel,.focused-guide .guide-camera-tools>.panel{border:0;padding:0;margin:12px 0 0;border-radius:0}
+.focused-guide .guide-camera-tools h2{font-size:14px}
+.focused-guide .camera-stage,.focused-guide .generic-video{height:210px;width:100%;margin:0}
+.focused-guide .camera-controls{padding:12px 0;gap:6px}
+.focused-guide .camera-controls button{font-size:12px;padding:8px}
+.focused-guide .tracking-row{padding:0 0 12px}
+.focused-guide .tracking-row strong,.focused-guide .tracking-row>span,.focused-guide #hand-status{font-size:12px}
+.focused-guide .registration,.focused-guide .selected-target,.focused-guide .manual-target,.focused-guide .check-assist{padding:12px 0}
+.focused-guide .registered-set{border:0;padding:0;margin-top:12px;font-size:12px}
+.focused-guide .registered-set>div{gap:8px}
+.focused-guide .registered-set .eyebrow{display:none}
+.focused-guide .guide-step-picker select,.focused-guide .generic-steps>select{width:100%;max-width:100%;font-size:13px;min-height:38px;padding:8px 10px;margin:0 0 16px;border:1px solid #e3e7ed;background-color:#fafbfc}
+.focused-guide .generic-steps>label{font-size:12px;color:#647080;margin-bottom:8px}
+.focused-guide .generic-parts{margin-bottom:10px;gap:6px}
+.focused-guide .generic-parts button{font-size:12px;padding:8px;min-height:34px;border-color:#e3e7ed}
+.focused-guide .part-detail{font-size:12px;margin:8px 0;color:#647080}
+.focused-guide .generic-steps>#where{font-size:13px;margin:8px 0 0;border:0}
+.focused-guide .guide-model-tools{border-top:1px solid #e3e7ed;background:#fff}
+.focused-guide .guide-model-tools>summary{padding:13px 16px;font-size:13px;color:#667488;cursor:pointer}
+.focused-guide .guide-model-tools .view-tabs,.focused-guide .guide-model-tools .guide-display-tabs{background:#fafbfc;border:0;padding:8px 16px;flex-wrap:wrap}
+.focused-guide .guide-model-tools .view-tabs button{font-size:12px;min-height:32px}
+.focused-guide .guide-model-tools .explode-control{padding:12px 16px}
+.focused-guide .generic-source{font-size:12px;color:#6b7787}
+.focused-guide .site-footer{margin-top:0}
+.focused-guide .footer-directory{display:none}
+.focused-guide .footer-bottom{padding:20px 0;border:0}
+.dock-settings{position:relative}
+.dock-settings>summary{cursor:pointer;list-style:none;white-space:nowrap;font-size:13px;min-height:36px;padding:9px 12px;color:#526276}
+.dock-settings>summary::-webkit-details-marker{display:none}
+.dock-settings>summary::after{content:' ⌄'}
+.dock-settings[open]>summary{background:#eef3f8;border-radius:8px}
+.dock-settings-body{padding:16px;border-top:1px solid #e3e7ed}
+.dock-settings-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.dock-settings-body>#dock-status{font-size:13px;line-height:1.7;color:#647080}
+.dock-settings-body .dock-help{padding:10px 0;border-top:1px solid #edf0f4}
+.dock-settings-body .dock-help p{font-size:13px;line-height:1.8;margin:10px 0}
+.dock-settings-body .pinch-settings-body{padding:0}
+/* The expanded settings stay in document flow rather than covering the model. */
+.input-dock:has(.dock-settings[open]) .dock-main{flex-wrap:wrap}
+.input-dock:has(.dock-settings[open]) .dock-settings{position:static}
+.input-dock:has(.dock-settings[open]) .dock-settings-body{margin:12px -14px -10px}
+@media(min-width:801px){.dock-settings[open]{flex-basis:100%}.dock-main:has(.dock-settings[open])>.dock-actions{display:contents}.dock-settings[open]>summary{display:inline-block}}
+@media(max-width:1100px) and (min-width:801px){.focused-guide .workspace,.focused-guide .generic-layout{grid-template-columns:minmax(0,1fr) 320px}.focused-guide .dock-devices{display:none}.focused-guide main{padding:20px}.focused-guide .model-stage,.focused-guide.set-guide .model-stage,.focused-guide .generic-stage{height:480px}}
+@media(max-width:800px){
+ .focused-guide .site-header{padding:12px 16px;gap:12px;min-height:60px;height:auto}.focused-guide .site-header nav{width:auto;order:0;gap:14px;margin-left:auto}.focused-guide .site-header>.quiet,.focused-guide .header-end{display:none}
+ .focused-guide main{padding:18px 14px 32px}.focused-guide .page-title h1{font-size:20px}.focused-guide .page-title p{font-size:12px}.focused-guide .step-counter strong{font-size:16px}
+ .focused-guide .dock-main{gap:8px;flex-wrap:wrap;padding:10px 12px}.focused-guide .dock-main>div:first-child{flex:1;flex-basis:auto}.focused-guide .dock-devices{display:none}.focused-guide .dock-actions{width:auto;margin-left:auto;gap:4px}.focused-guide .dock-actions>button{font-size:12px;min-height:34px;padding:7px 9px}.focused-guide .dock-settings>summary{font-size:12px;padding:8px}
+ .focused-guide .workspace,.focused-guide .generic-layout{display:flex;flex-direction:column;gap:14px}.focused-guide .model-panel,.focused-guide .generic-model,.focused-guide .guide-side{width:100%;position:static}
+ .focused-guide .model-stage,.focused-guide.set-guide .model-stage,.focused-guide .generic-stage{height:300px}.focused-guide .model-viewport{height:100%}.focused-guide .model-legend{font-size:11px;top:10px;left:10px}.focused-guide .reference-card{right:8px;bottom:8px;width:132px}.focused-guide .reference-collapsed .reference-card{width:126px}
+ .focused-guide .step-content,.focused-guide .generic-steps{padding:16px}.focused-guide .step-content h2,.focused-guide .generic-steps h2{font-size:20px}.focused-guide .panel-heading.rotation-heading{padding:10px 12px!important;min-height:54px}.focused-guide .panel-heading h2{font-size:14px}.focused-guide .rotation-lock-button{font-size:12px!important}
+ .focused-guide .guide-side{gap:12px}.focused-guide #required-part-list{grid-template-columns:1fr 1fr}.focused-guide .needed-part{gap:6px}.focused-guide .needed-part .part-photo{width:34px;height:34px}.focused-guide .needed-part strong{font-size:12px}.focused-guide .needed-part small{font-size:10px}.focused-guide .input-dock{margin-bottom:14px}
+ .focused-guide .dock-settings[open]{flex-basis:100%}.focused-guide .dock-main:has(.dock-settings[open])>.dock-actions{display:contents}.focused-guide .dock-settings[open]>summary{display:inline-block}
+}
+@media(max-width:380px){.focused-guide .dock-main>div:first-child{flex-basis:100%}.focused-guide .dock-actions{margin-left:0;width:100%;justify-content:space-between}.focused-guide #required-part-list{grid-template-columns:1fr}.focused-guide #reset-view{font-size:11px;padding:6px}.focused-guide .panel-heading.rotation-heading{gap:5px!important}}

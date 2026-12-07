@@ -1,6 +1,7 @@
 import {OneEuroPointFilter} from './one-euro-filter.js';
 import {worldHandFeatures,handQuality,handednessLabel,matchHands} from './hand-tracking-core.js?v=1';
 import {pinchContact,PinchCalibration,validPinchProfile} from './pinch-contact.js?v=1';
+import {assemblyHandPose,AssemblyGestureDwell} from './assembly-gestures.js?v=1';
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export const PRACTICE_STEPS=[
  {title:'긴 블록을 바닥에 놓아요',part:'brick4',qty:1,text:'2 × 4 블록의 돌기가 위를 향하도록 가로로 놓아주세요.',view:'top',why:'바닥에 있는 돌기 여덟 개가 다음 부품을 연결할 기준이에요.'},
@@ -14,6 +15,7 @@ export function parseGuideCommand(value){
  if(/음성꺼|음성끄|마이크꺼|듣기종료/.test(s))return 'mic-off';
  if(/잠깐|잠시멈|일시정지/.test(s))return 'pause';
  if(/계속할|다시계속|이어할|다시진행/.test(s))return 'resume';
+ if(/(?:현재|이번|지금|이)단계.*(?:설명|어떻게|뭐|무엇|왜|알려|필요)|어떻게(?:해|하|조립|연결)|뭐해야|무엇을해야/.test(s))return 'explain';
  if(/이(?:거|건).*뭐|(?:어떤|무슨)부품|부품.*(?:뭐|찾아|알려)|블록.*(?:뭐|찾아)|잘모르|헷갈|다른부품|다시확인/.test(s))return 'identify';
  if(/닫|취소/.test(s))return 'cancel';
  if(/처음부터|다시시작|초기화/.test(s))return 'restart';
@@ -48,7 +50,7 @@ export function handFeatures(points,wasPinching=false,aspect=1,worldPoints=null,
  const extended=t=>jointAngle(points[t-3],points[t-2],points[t],aspect)>135&&dist(points[t],points[0],aspect)>dist(points[t-2],points[0],aspect)*1.06;
  const indexExtended=jointAngle(points[5],points[6],points[8],aspect)>132&&dist(points[8],points[0],aspect)>dist(points[6],points[0],aspect)*1.04;
  const othersRelaxed=[12,16,20].filter(t=>!extended(t)).length>=2;
- return {pinching,pinchRatio,worldPinchRatio:world?.pinchRatio,openPalm:indexExtended&&!othersRelaxed&&pinchRatio>.8,depthMismatch:contact.depthMismatch,nearPinch:pinchRatio<.85,pointing:(world?world.indexExtended&&world.othersRelaxed:indexExtended&&othersRelaxed)&&!pinching,
+ return {assemblyPose:pinching?null:assemblyHandPose(points,aspect,world?worldPoints:null),pinching,pinchRatio,worldPinchRatio:world?.pinchRatio,openPalm:indexExtended&&!othersRelaxed&&pinchRatio>.8,depthMismatch:contact.depthMismatch,nearPinch:pinchRatio<.85,pointing:(world?world.indexExtended&&world.othersRelaxed:indexExtended&&othersRelaxed)&&!pinching,
   center:{x:(points[4].x+points[8].x)/2,y:(points[4].y+points[8].y)/2},tip:points[8],wrist:points[0],palm};
 }
 // Brief tracking gaps preserve accumulated dwell, but never count as visible dwell time.
@@ -86,12 +88,12 @@ export function screenToVideo(x,y,r,mirror){
  const u=(x-r.x)/r.w;return {x:mirror?1-u:u,y:(y-r.y)/r.h};
 }
 export class GestureController{
- constructor(){this.pinchProfile=null;this.reset();}
+ constructor(){this.pinchProfile=null;this.assemblyActions=new AssemblyGestureDwell();this.reset();}
  setPinchProfile(profile){this.pinchProfile=validPinchProfile(profile)?profile:null;this.reset();}
  startPinchCalibration(){this.reset();this.calibration=new PinchCalibration();}
  cancelPinchCalibration(){this.reset();}
- reset(){this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.candidateSince=0;this.lastTime=null;this.nextId=0;this.needsRelease=false;this.dwell=new TargetDwell();}
- update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[]}={}){
+ reset(){this.assemblyActions.cancel();this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.candidateSince=0;this.lastTime=null;this.nextId=0;this.needsRelease=false;this.dwell=new TargetDwell();}
+ update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[],allowNext=true,allowQuestion=true}={}){
   if(this.lastTime!==null&&now<=this.lastTime)return {hands:[],status:'stale'};
   const gap=this.lastTime===null?0:now-this.lastTime;
   if(gap>250){if(this.baseline?.kind==='explode')this.needsRelease=true;this.previous=[];this.baseline=null;this.candidate=null;}
@@ -112,6 +114,11 @@ export class GestureController{
   }
   this.lastTime=now;
   if(hands.length)this.previous=hands;else this.previous=[];
+  const shortcutValid=!blocked&&!this.calibration&&!rejected.length&&hands.length===1;
+  const actionHand=hands[0],actionPose=actionHand?.assemblyPose;
+  const actionEnabled=actionPose==='next'?allowNext:actionPose==='question'?allowQuestion:false;
+  const shortcut=this.assemblyActions.update(actionPose,now,{valid:shortcutValid&&(!actionPose||actionEnabled),id:actionHand?.id});
+  if(shortcut&&actionEnabled){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,...shortcut,assemblyAction:true};}
   if(blocked){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,status:'paused'};}
   if(this.calibration){const calibration=this.calibration.update(rejected.length?[]:hands,now);if(calibration.profile){this.pinchProfile=calibration.profile;this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.dwell.reset();}return {hands,status:calibration.profile?'calibrated':'calibrating',calibration};}
   if(!hands.length){if(this.baseline?.kind==='explode')this.needsRelease=true;this.baseline=null;this.candidate=null;this.dwell.update(null,now);return {hands,status:rejected[0]||'lost'};}

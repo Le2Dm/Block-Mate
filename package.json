@@ -1,10 +1,12 @@
 {
   "name": "block-mate-mode1",
-  "version": "0.12.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "description": "BLOCK MATE voice and gesture assembly and creative studio prototype",
   "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test:browser": "node scripts/check-gestures-browser.mjs",
     "test": "node --test tests/*.test.mjs"
   }
 }
