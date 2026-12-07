@@ -87,3 +87,25 @@ test('current-step questions resolve to explanation rather than moving or scanni
  for(const s of ['이 단계 어떻게 해?','현재 단계 설명해줘','이번 단계에 필요한 부품은 뭐야?','지금 단계 왜 이렇게 연결해?','어떻게 조립해?'])assert.equal(parseGuideCommand(s),'explain',s);
  assert.equal(parseGuideCommand('다음 단계'),'next');assert.equal(parseGuideCommand('어디에 끼워?'),'where');
 });
+
+
+test('learned thumb pose handles bent or occluded joints with upright evidence, without accepting side or down',()=>{
+ const p=thumbsUp();p[3]={x:.39,y:.49,z:0};p[12]={x:.48,y:.43,z:0};p[16]={x:.57,y:.40,z:0};
+ const categories=[{categoryName:'Thumb_Up',score:.91}];
+ assert.equal(assemblyHandPose(p,1,null,categories),'next');
+ for(const transform of [p=>({x:1-p.y,y:p.x,z:0}),p=>({...p,y:1-p.y})])assert.notEqual(assemblyHandPose(p.map(transform),1,null,categories),'next');
+ assert.notEqual(assemblyHandPose(open(),1,null,categories),'next');
+});
+test('brief classification flicker preserves earned hold but never accumulates unseen time',()=>{
+ const d=new AssemblyGestureDwell();for(let now=0;now<=600;now+=50)d.update('next',now);
+ assert.equal(d.update(null,650).status,'next-pending');assert.equal(d.update(null,700).progress,600/900);
+ assert.equal(d.update('next',750).progress,600/900);
+ assert.equal(d.update('next',1000).progress,0);
+ assert.equal(d.update('next',1900).action,undefined);
+});
+test('semantic results are paired with each observation before hand identity assignment',()=>{
+ const g=new GestureController(),p=thumbsUp();p[3]={x:.39,y:.49,z:0};p[12]={x:.48,y:.43,z:0};p[16]={x:.57,y:.40,z:0};
+ const results=run(g,p,0,1000,{gestureCategories:[[{categoryName:'Thumb_Up',score:.92}]],mode:'control'});
+ assert.equal(results.filter(r=>r.action==='next').length,1);
+ assert.equal(results.some(r=>r.pose),false);
+});

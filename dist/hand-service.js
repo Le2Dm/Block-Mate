@@ -5,7 +5,7 @@ export class HandService{
   if(this.ready)return;if(this.preparing)return this.preparing;if(this.disposed)return;
   this.onStatus('loading');
   this.preparing=new Promise((resolve,reject)=>{
-   const worker=this.worker=new Worker(new URL('./hand-worker.js?v=3',import.meta.url),{type:'module'});let settled=false;
+   const worker=this.worker=new Worker(new URL('./hand-worker.js?v=4',import.meta.url),{type:'module'});let settled=false;
    const fail=error=>{if(this.worker!==worker)return;clearTimeout(timeout);this.stop();worker.terminate();this.worker=null;this.ready=false;this.preparing=null;this.onStatus('error',error.message);if(!settled){settled=true;reject(error);}};
    this.abortPrepare=()=>{if(!settled){settled=true;clearTimeout(timeout);reject(new Error('손 인식 준비를 취소했어요.'));}};
    const timeout=setTimeout(()=>fail(new Error('손 인식 준비가 오래 걸려요. 연결을 확인하고 다시 준비해 주세요.')),45000);
@@ -21,7 +21,7 @@ export class HandService{
      this.frameErrors=0;if(Number.isFinite(m.inferenceMs)){this.latencyAverage=this.latencyAverage?this.latencyAverage*.8+m.inferenceMs*.2:m.inferenceMs;this.frameWidth=this.latencyAverage>200?640:this.latencyAverage>145?720:this.latencyAverage<80?960:this.frameWidth;}if(this.stopped||m.generation!==this.generation||document.hidden)return;
      const received=performance.now();
      if(!freshHandFrame(m.time,received,m.generation,this.generation)){this.onResult([],received,{stale:true});return;}
-     this.onResult(m.landmarks,m.time,{worldLandmarks:m.worldLandmarks,handedness:m.handedness,inferenceMs:m.inferenceMs});
+     this.onResult(m.landmarks,m.time,{worldLandmarks:m.worldLandmarks,handedness:m.handedness,gestures:m.gestures,semantic:m.semantic,inferenceMs:m.inferenceMs});
     }
    };
    worker.postMessage({type:'init'});

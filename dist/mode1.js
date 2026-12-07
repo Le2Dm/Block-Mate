@@ -1,11 +1,11 @@
-import {organizeGuideLayout,revealGuideCamera} from './guide-layout.js?v=1';
+import {organizeGuideLayout,revealGuideCamera} from './guide-layout.js?v=3';
 import {updateGestureMeter} from './gesture-feedback.js?v=7';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=15';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=16';
 import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=2';
-import {HandService} from './hand-service.js?v=3';
+import {HandService} from './hand-service.js?v=4';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart,listenForStepQuestion} from './guide-assist.js?v=2';
 import {createPartScanner} from './part-scanner.js?v=2';
@@ -183,7 +183,7 @@ function onHands(landmarks,time,tracking={}){
  if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowNext:!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});dock.updateGesture(result);state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowNext:!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});dock.updateGesture(result);state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.action==='next'){moveStep(1,true);return;}

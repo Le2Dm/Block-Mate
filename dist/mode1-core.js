@@ -1,7 +1,7 @@
 import {OneEuroPointFilter} from './one-euro-filter.js';
 import {worldHandFeatures,handQuality,handednessLabel,matchHands} from './hand-tracking-core.js?v=1';
 import {pinchContact,PinchCalibration,validPinchProfile} from './pinch-contact.js?v=1';
-import {assemblyHandPose,AssemblyGestureDwell} from './assembly-gestures.js?v=1';
+import {assemblyHandPose,AssemblyGestureDwell} from './assembly-gestures.js?v=2';
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export const PRACTICE_STEPS=[
  {title:'긴 블록을 바닥에 놓아요',part:'brick4',qty:1,text:'2 × 4 블록의 돌기가 위를 향하도록 가로로 놓아주세요.',view:'top',why:'바닥에 있는 돌기 여덟 개가 다음 부품을 연결할 기준이에요.'},
@@ -40,17 +40,19 @@ export function parseGuideCommand(value){
 // MediaPipe x/y use different image dimensions. Measure gestures in image-height units.
 const dist=(a,b,aspect=1)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
 function jointAngle(a,b,c,aspect=1){const u=[(a.x-b.x)*aspect,a.y-b.y],v=[(c.x-b.x)*aspect,c.y-b.y];return Math.acos(clamp((u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)||1),-1,1))*180/Math.PI;}
-export function handFeatures(points,wasPinching=false,aspect=1,worldPoints=null,pinchProfile=null){
+export function handFeatures(points,wasPinching=false,aspect=1,worldPoints=null,pinchProfile=null,categories=[]){
  if(!points||points.length!==21||points.some(p=>![p.x,p.y].every(Number.isFinite)))return null;
  const palm=Math.max(.025,dist(points[0],points[9],aspect),dist(points[5],points[17],aspect));
  // Estimated 3D depth supports the image evidence instead of always vetoing it.
  const pinchRatio=dist(points[4],points[8],aspect)/palm;
  const world=worldHandFeatures(worldPoints);
- const contact=pinchContact(pinchRatio,world?.pinchRatio,wasPinching,pinchProfile),pinching=contact.pinching;
+ const contact=pinchContact(pinchRatio,world?.pinchRatio,wasPinching,pinchProfile);
+ const assemblyPose=assemblyHandPose(points,aspect,world?worldPoints:null,categories);
+ const pinching=contact.pinching&&assemblyPose!=='next';
  const extended=t=>jointAngle(points[t-3],points[t-2],points[t],aspect)>135&&dist(points[t],points[0],aspect)>dist(points[t-2],points[0],aspect)*1.06;
  const indexExtended=jointAngle(points[5],points[6],points[8],aspect)>132&&dist(points[8],points[0],aspect)>dist(points[6],points[0],aspect)*1.04;
  const othersRelaxed=[12,16,20].filter(t=>!extended(t)).length>=2;
- return {assemblyPose:pinching?null:assemblyHandPose(points,aspect,world?worldPoints:null),pinching,pinchRatio,worldPinchRatio:world?.pinchRatio,openPalm:indexExtended&&!othersRelaxed&&pinchRatio>.8,depthMismatch:contact.depthMismatch,nearPinch:pinchRatio<.85,pointing:(world?world.indexExtended&&world.othersRelaxed:indexExtended&&othersRelaxed)&&!pinching,
+ return {assemblyPose:pinching?null:assemblyPose,pinching,pinchRatio,worldPinchRatio:world?.pinchRatio,openPalm:indexExtended&&!othersRelaxed&&pinchRatio>.8,depthMismatch:contact.depthMismatch,nearPinch:pinchRatio<.85,pointing:(world?world.indexExtended&&world.othersRelaxed:indexExtended&&othersRelaxed)&&!pinching,
   center:{x:(points[4].x+points[8].x)/2,y:(points[4].y+points[8].y)/2},tip:points[8],wrist:points[0],palm};
 }
 // Brief tracking gaps preserve accumulated dwell, but never count as visible dwell time.
@@ -93,19 +95,19 @@ export class GestureController{
  startPinchCalibration(){this.reset();this.calibration=new PinchCalibration();}
  cancelPinchCalibration(){this.reset();}
  reset(){this.assemblyActions.cancel();this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.candidateSince=0;this.lastTime=null;this.nextId=0;this.needsRelease=false;this.dwell=new TargetDwell();}
- update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[],allowNext=true,allowQuestion=true}={}){
+ update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[],gestureCategories=[],allowNext=true,allowQuestion=true}={}){
   if(this.lastTime!==null&&now<=this.lastTime)return {hands:[],status:'stale'};
   const gap=this.lastTime===null?0:now-this.lastTime;
   if(gap>250){if(this.baseline?.kind==='explode')this.needsRelease=true;this.previous=[];this.baseline=null;this.candidate=null;}
   const hands=[],rejected=[],observations=[];
-  for(const [index,points] of landmarks.entries()){const quality=handQuality(points,aspect);if(quality){rejected.push(quality);continue;}observations.push({points,world:worldLandmarks[index],label:handednessLabel(handedness[index]),wrist:points[0]});}
+  for(const [index,points] of landmarks.entries()){const quality=handQuality(points,aspect);if(quality){rejected.push(quality);continue;}observations.push({points,world:worldLandmarks[index],categories:gestureCategories[index],label:handednessLabel(handedness[index]),wrist:points[0]});}
   const matches=matchHands(observations,this.previous,aspect);
   for(const [index,observation] of observations.entries()){
-   const {points,world,label}=observation;let previous=matches[index];
+   const {points,world,label,categories}=observation;let previous=matches[index];
    const raw=handFeatures(points,false,aspect,world);
    // A one-frame jump must re-arm, rather than being amplified into model rotation.
    if(previous&&gap>0&&gap<120&&Math.max(dist(raw.center,previous.rawCenter,aspect),dist(points[0],previous.wrist,aspect))>Math.max(.08,gap/1000*3.5))previous=null;
-   const hand=handFeatures(points,previous?.pinching,aspect,world,this.pinchProfile);hand.id=previous?.id??++this.nextId;hand.label=label;hand.rawCenter=raw.center;
+   const hand=handFeatures(points,previous?.pinching,aspect,world,this.pinchProfile,categories);hand.id=previous?.id??++this.nextId;hand.label=label;hand.rawCenter=raw.center;
    // Classify the raw pose above so releasing a pinch never waits for a filter.
    // Each tracked hand/point owns its filter: no shared history across hands or reacquisition.
    hand.filters=previous?.filters||{center:new OneEuroPointFilter(),tip:new OneEuroPointFilter()};
