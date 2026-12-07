@@ -1,4 +1,4 @@
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=4';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=5';
 import {updateGestureMeter} from './gesture-feedback.js?v=7';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';

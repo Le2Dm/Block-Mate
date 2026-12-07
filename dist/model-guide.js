@@ -1,4 +1,4 @@
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=4';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=5';
 import {createPartScanner} from './part-scanner.js?v=3';
 import {prepareModel,officialInstructions} from './ldraw-core.js';
 import {resolveModel} from './model-store.js';
