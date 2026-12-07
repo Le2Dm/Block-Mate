@@ -1,4 +1,4 @@
-import {applySceneGuideLayout} from './guide-scene.js?v=2';
+import {applySceneGuideLayout} from './guide-scene.js?v=3';
 const $=selector=>document.querySelector(selector);
 function disclosure(label,className){
  const el=document.createElement('details');el.className=className;
@@ -86,7 +86,7 @@ function fitGuideViewport({layout,model,side,steps,library}){
  for(const selector of ['.guide-model-tools','.guide-step-more','.guide-camera-tools','.guide-source-tools','.usage-details','.generic-source']){const node=document.querySelector(selector);if(node)toolrow.append(node);}
  model.append(toolrow);
  inlineGuideCamera(model,library);
- const live=document.createElement('div');live.className='guide-live-status';live.setAttribute('aria-live','off');const liveText=document.createElement('span');liveText.textContent='엄지 올리기: 다음 단계 · 검지 굽히기: 음성 질문';const liveMeter=document.createElement('progress');liveMeter.max=1;liveMeter.hidden=true;liveMeter.setAttribute('aria-label','손동작 확인 진행도');live.append(liveText,liveMeter);model.insertBefore(live,toolrow);
+ const live=document.createElement('div');live.className='guide-live-status';live.setAttribute('aria-live','off');const liveText=document.createElement('span');liveText.textContent='엄지 위·아래: 다음·이전 단계 · 검지 굽히기: 음성 질문';const liveMeter=document.createElement('progress');liveMeter.max=1;liveMeter.hidden=true;liveMeter.setAttribute('aria-label','손동작 확인 진행도');live.append(liveText,liveMeter);model.insertBefore(live,toolrow);
  const source=document.querySelector(library?'#hand-status':'#gesture-state');if(source)new MutationObserver(()=>{const text=source.textContent.trim();if(text&&liveText.textContent!==text)liveText.textContent=text;const meter=source.parentElement.querySelector('progress');liveMeter.hidden=!meter||meter.hidden;liveMeter.value=meter?.value||0;}).observe(source.parentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['value','hidden']});
  const tabs=document.createElement('div');tabs.className='guide-mobile-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','조립 화면 전환');
  for(const [id,label]of [['model','3D 모델'],['step','조립 단계']]){const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.guidePaneTarget=id;button.setAttribute('aria-pressed',String(id==='model'));button.onclick=()=>{document.body.dataset.guidePane=id;tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));};tabs.append(button);}main.insertBefore(tabs,layout);

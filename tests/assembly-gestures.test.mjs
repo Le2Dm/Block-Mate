@@ -14,6 +14,7 @@ function fist(){
  p[1]={x:.39,y:.79,z:0};p[2]={x:.31,y:.69,z:0};p[3]={x:.35,y:.64,z:0};p[4]={x:.42,y:.63,z:0};return p;
 }
 function thumbsUp(){const p=fist();p[3]={x:.30,y:.53,z:0};p[4]={x:.29,y:.36,z:0};return p;}
+function thumbsDown(){return thumbsUp().map(p=>({x:1-p.x,y:1-p.y,z:0}));}
 function question(){const p=fist();p[6]={x:.39,y:.43,z:0};p[7]={x:.48,y:.38,z:0};p[8]={x:.52,y:.41,z:0};p[4]={x:.28,y:.70,z:0};return p;}
 function pointer(){const p=question();p[7]={x:.39,y:.33,z:0};p[8]={x:.39,y:.23,z:0};return p;}
 function open(){const p=pointer();for(const t of [12,16,20]){p[t-1]={...p[t-2],y:.40};p[t]={...p[t-2],y:.29};}return p;}
@@ -108,4 +109,34 @@ test('semantic results are paired with each observation before hand identity ass
  const results=run(g,p,0,1000,{gestureCategories:[[{categoryName:'Thumb_Up',score:.92}]],mode:'control'});
  assert.equal(results.filter(r=>r.action==='next').length,1);
  assert.equal(results.some(r=>r.pose),false);
+});
+
+
+test('thumbs-down identifies previous on either hand, with world coordinates or learned evidence',()=>{
+ const points=thumbsDown();
+ for(const p of [points,points.map(p=>({...p,x:1-p.x}))]){
+  assert.equal(assemblyHandPose(p),'previous');
+  assert.equal(assemblyHandPose(p,1,p.map(p=>({x:p.x*.25,y:p.y*.25,z:0}))),'previous');
+  assert.equal(assemblyHandPose(p.map(p=>({...p,x:p.x/2})),2),'previous');
+ }
+ const noisy=points.map(p=>({...p}));noisy[3]={x:.61,y:.51,z:0};noisy[12]={x:.52,y:.57,z:0};
+ assert.equal(assemblyHandPose(noisy,1,null,[{categoryName:'Thumb_Down',score:.9}]),'previous');
+ assert.notEqual(assemblyHandPose(thumbsUp(),1,null,[{categoryName:'Thumb_Down',score:.99}]),'previous');
+ const side=points.map(p=>({x:1-p.y,y:p.x,z:0}));assert.equal(assemblyHandPose(side,1,null,[{categoryName:'Thumb_Down',score:.99}]),null);
+});
+test('previous waits 900ms, runs once, and requires a visible release after next',()=>{
+ const g=new GestureController();assert.equal(run(g,thumbsDown(),0,850,{mode:'control'}).some(r=>r.action),false);
+ assert.equal(g.update([thumbsDown()],{now:900,mode:'control'}).action,'previous');
+ g.reset();assert.equal(run(g,thumbsDown(),950,2100).some(r=>r.action),false);
+ const next=new GestureController();run(next,thumbsUp(),0,950);assert.equal(run(next,thumbsDown(),1000,2100).some(r=>r.action),false);
+ run(next,open(),2150,2550);assert.equal(run(next,thumbsDown(),2600,3550).filter(r=>r.action==='previous').length,1);
+});
+test('previous obeys first-step availability, pause and two-hand guards without rotating',()=>{
+ for(const options of [{allowPrevious:false},{blocked:true}])assert.equal(run(new GestureController(),thumbsDown(),0,1500,options).some(r=>r.action),false);
+ const g=new GestureController();for(let now=0;now<=1500;now+=50)assert.equal(g.update([thumbsDown(),thumbsDown()],{now}).action,undefined);
+ const results=run(new GestureController(),thumbsDown(),0,1000,{mode:'control'});assert.equal(results.filter(r=>r.action==='previous').length,1);assert.equal(results.some(r=>r.pose||r.selected),false);
+});
+test('show-parts requests preserve navigation, identification and connection questions',()=>{
+ for(const text of ['부품 다시 보여줘','필요한 블록 보여줘','지금 사용하는 부품 보여줘','다시 보여줘'])assert.equal(parseGuideCommand(text),'show-parts',text);
+ for(const [text,intent]of [['다음 단계','next'],['이전 단계','previous'],['이 부품 뭐야','identify'],['어디에 끼워','where'],['위에서 보여줘','top']])assert.equal(parseGuideCommand(text),intent,text);
 });

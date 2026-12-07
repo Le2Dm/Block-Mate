@@ -3,6 +3,8 @@ export function gestureFeedback(result,{mode='assembly',creative=false}={}){
  const hands=result.hands||[];
  const messages={
   paused:'입력을 멈췄어요. “계속할게”라고 말하면 다시 시작해요.',
+  'previous-pending':'엄지만 아래로 내리고 잠깐 유지하세요. 진행 표시가 차면 이전 단계로 돌아가요.',
+  'previous-gesture':'이전 단계로 돌아왔어요. 손을 편 뒤 다시 동작해 주세요.',
   'next-pending':'엄지만 위로 세우고 잠깐 유지하세요. 진행 표시가 차면 다음 단계로 이동해요.',
   'next-gesture':'다음 단계로 이동했어요. 손을 편 뒤 다시 동작해 주세요.',
   'question-pending':'검지를 물음표처럼 살짝 굽힌 채 잠깐 유지하면 질문할 수 있어요.',
@@ -28,8 +30,8 @@ export function gestureFeedback(result,{mode='assembly',creative=false}={}){
  let text=messages[result.status];
  if(!text&&mode==='control')text=hands.some(h=>h.nearPinch)?'엄지와 검지 끝을 맞대 주세요. 이미 맞댔다면 ‘손끝 인식 맞추기’를 열어 주세요.':'엄지와 검지 끝을 맞대고 움직여주세요. 다른 손가락은 편하게 두세요.';
  if(!text)text=hands.some(h=>h.pinching)?'회전이 잠겨 있어요. ‘회전 잠금 해제’를 누르면 손으로 돌릴 수 있어요.':'지금은 조립 상태예요. 모델을 돌리려면 ‘회전 잠금 해제’를 눌러 주세요.';
- const progress=result.status==='pinch-start'?result.activation:result.status==='pointing'||result.status==='next-pending'||result.status==='question-pending'?result.progress:null;
- return {text,progress,active:['rotate','explode','selected','next-gesture','question-gesture'].includes(result.status)};
+ const progress=result.status==='pinch-start'?result.activation:result.status==='pointing'||result.status==='next-pending'||result.status==='previous-pending'||result.status==='question-pending'?result.progress:null;
+ return {text,progress,active:['rotate','explode','selected','previous-gesture','next-gesture','question-gesture'].includes(result.status)};
 }
 export function updateGestureMeter(element,result,options){
  const feedback=gestureFeedback(result,options);element.dataset.active=String(feedback.active);

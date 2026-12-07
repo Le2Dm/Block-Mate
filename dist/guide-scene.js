@@ -1,3 +1,4 @@
+import {installGuideParts} from './guide-parts.js?v=2';
 const SCENE_CSS=String.raw`
 body.fit-guide.scene-guide{grid-template-rows:52px minmax(0,1fr)}
 .scene-guide.fit-guide main{max-width:none;width:100%;padding:10px 18px 12px;grid-template-rows:36px minmax(0,1fr) 88px;gap:8px}
@@ -24,6 +25,7 @@ export function applySceneGuideLayout({main,layout,model,side,steps,library,assi
  const stepPicker=document.querySelector(library?'#step-picker':'.guide-step-picker');if(stepPicker){const details=document.createElement('details');details.className='scene-step-picker';const summary=document.createElement('summary');summary.textContent='전체 단계 선택';details.append(summary,stepPicker);settingsBody.append(details);}
  const progress=steps.querySelector('.progress-track');if(progress)document.querySelector('.step-counter').append(progress);
  const links=document.createElement('div');links.className='scene-tool-links';for(const details of toolrow.querySelectorAll(':scope > details')){const button=document.createElement('button');button.type='button';button.textContent=details.querySelector(':scope > summary').textContent;button.onclick=()=>{settings.querySelector('dialog')?.close();details.open=true;};links.append(button);}settingsBody.append(links);
+ installGuideParts({main,layout,stage});
  const label=steps.querySelector('.required-parts h3')||steps.querySelector('h3');if(label)label.textContent='필요한 블록';
  const description=document.querySelector(library?'#step-instruction':'#step-description');if(description){const more=document.createElement('button');more.type='button';more.className='scene-step-more';more.textContent='설명 더보기';more.hidden=true;description.after(more);const dialog=document.createElement('dialog');dialog.className='guide-dialog';dialog.setAttribute('aria-label','현재 단계 설명');const header=document.createElement('div');header.className='guide-dialog-heading';const h=document.createElement('h2');h.textContent='현재 단계 설명';const close=document.createElement('button');close.type='button';close.textContent='닫기';close.onclick=()=>dialog.close();header.append(h,close);const body=document.createElement('div');body.className='guide-dialog-body';dialog.append(header,body);document.body.append(dialog);more.onclick=()=>{body.textContent=description.textContent;dialog.showModal();};const check=()=>{more.hidden=description.scrollHeight<=description.clientHeight+1;};new MutationObserver(check).observe(description,{childList:true,subtree:true,characterData:true});new ResizeObserver(check).observe(description);}
 }

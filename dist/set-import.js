@@ -1,7 +1,7 @@
 import {parseSetInput,IMPORT_ERRORS} from './set-import-core.js?v=3';
 import {MODEL_CATALOG,prepareModel,assertSetMatch,officialInstructions,modelRoute} from './ldraw-core.js';
 import {availableModels,resolveModel,saveModel,removeModel} from './model-store.js';
-import {parseModel,disposeObject} from './ldraw-model.js';
+import {parseModel,disposeObject} from './ldraw-model.js?v=2';
 const $=s=>document.querySelector(s),video=$('#qr-video');
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
 let stream=null,timer=null,generation=0,loading=false,lastInvalid='',lastInvalidAt=0,scanFrame=0;

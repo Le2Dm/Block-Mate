@@ -1,3 +1,4 @@
+import {AssemblyEmphasis} from './assembly-emphasis.js?v=1';
 import * as THREE from './vendor/three/three.module.js';
 import {getAssemblyState,PART_SHAPES} from './assembly-60482.js';
 import {blocksFor} from './render.js';
@@ -99,7 +100,7 @@ class GuideRenderer{
   this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;
   this.scene.add(new THREE.HemisphereLight('#ffffff','#a6b2c6',2.4));const key=new THREE.DirectionalLight('#fff7ed',3.1);key.position.set(8,15,11);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-15;key.shadow.camera.right=15;key.shadow.camera.top=15;key.shadow.camera.bottom=-15;key.shadow.bias=-.00025;this.scene.add(key);const fill=new THREE.DirectionalLight('#d2e7ff',1.8);fill.position.set(-10,7,-8);this.scene.add(fill);
   this.floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.ShadowMaterial({opacity:.10}));this.floor.rotation.x=-Math.PI/2;this.floor.receiveShadow=true;this.scene.add(this.floor);this.grid=new THREE.GridHelper(20,20,'#dedede','#ebebeb');this.scene.add(this.grid);
-  this.logo=logoTexture();this.contextLost=false;
+  this.logo=logoTexture();this.contextLost=false;this.emphasis=new AssemblyEmphasis(canvas,this.renderer);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;canvas.dispatchEvent(new CustomEvent('guide-render-error',{detail:'3D 화면 연결이 끊겼어요. 페이지를 새로고침하거나 공식 설명서로 이어갈 수 있어요.'}));});
   canvas.addEventListener('webglcontextrestored',()=>{this.contextLost=false;if(this.lastOptions)this.render(this.lastOptions);canvas.dispatchEvent(new CustomEvent('guide-render-ready'));});
  }
@@ -121,17 +122,17 @@ class GuideRenderer{
   this.renderer.setClearColor(background,1);this.grid.visible=showGrid;
   this.prepare(type);const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
   const definitions=type==='firetruck'?getAssemblyState(step):[...this.parts.values()].map(p=>({...p.definition,visible:p.definition.step<=step,active:p.definition.step===step}));
-  const byId=new Map(definitions.map(p=>[p.id,p]));const bounds=new THREE.Box3();let shown=0,activeCount=0;
+  const byId=new Map(definitions.map(p=>[p.id,p]));const bounds=new THREE.Box3(),activeParts=[];let shown=0,activeCount=0;
   for(const[id,entry]of this.parts){const p=byId.get(id);entry.mesh.visible=!!p&&p.visible!==false;entry.outline.visible=false;if(!entry.mesh.visible)continue;shown++;
-   const selected=!!p.active&&(!focusPart||focusPart===p.elementId||p.assembly===({firefighter:'figure','rear-bumper':'rear','front-bumper':'front'}[focusPart])||(focusPart==='wheels'&&p.assembly?.startsWith('wheel-')));
+   const selected=!!p.active&&!options.completed;
    if(selected)activeCount++;
    const separation=Math.max(0,Math.round(p.position[1]/1.2))*clamp(exploded,0,1)*.58;
    entry.mesh.position.set(p.position[0],p.position[1]+separation,p.position[2]);entry.mesh.rotation.set(...p.rotation);entry.mesh.updateMatrixWorld(true);
    const b=new THREE.Box3().setFromObject(entry.mesh);bounds.union(b);if(selected&&!options.completed){const lift=type==='firetruck'?1.8:1.2;const incoming=b.clone();incoming.min.y+=lift;incoming.max.y+=lift;bounds.union(incoming);entry.mesh.position.y+=(1-clamp(animation,0,1))*lift;}
-   entry.outline.visible=highlight&&selected;entry.mesh.updateMatrixWorld(true);if(entry.outline.visible)entry.outline.update();
+   entry.mesh.updateMatrixWorld(true);if(highlight&&selected)activeParts.push(entry.mesh);
    entry.mesh.traverse(o=>{
-    if(o.isMesh&&o.material.emissive){o.material.emissive.set(highlight&&selected?'#008b73':'#000000');o.material.emissiveIntensity=highlight&&selected?.16:0;}
-    if(o.isLineSegments){o.material.color.set(highlight&&selected?'#008e79':'#263646');o.material.opacity=highlight&&selected?.9:.24;}
+    if(o.isMesh&&o.material.emissive){o.material.emissive.set('#000000');o.material.emissiveIntensity=0;}
+    if(o.isLineSegments){o.material.color.set(highlight&&selected?'#005ad2':'#263646');o.material.opacity=highlight&&selected?.9:.24;}
    });
   }
   if(bounds.isEmpty())return;
@@ -141,10 +142,10 @@ class GuideRenderer{
   this.camera.left=-half*aspect;this.camera.right=half*aspect;this.camera.top=half;this.camera.bottom=-half;this.camera.near=.1;this.camera.far=radius*12+100;
   const distance=radius*4+10;this.camera.position.set(center.x+Math.cos(yaw)*Math.cos(elevation)*distance,center.y+Math.sin(elevation)*distance,center.z+Math.sin(yaw)*Math.cos(elevation)*distance);this.camera.up.set(0,1,0);if(view==='top')this.camera.up.set(-1,0,0);this.camera.lookAt(center);this.camera.updateProjectionMatrix();
   this.floor.position.y=bounds.min.y-.05;this.grid.position.y=bounds.min.y-.04;this.grid.visible=elevation>.06;this.floor.visible=elevation>.06;
-  this.renderer.setSize(rect.width,rect.height,false);this.renderer.render(this.scene,this.camera);
+  this.renderer.setSize(rect.width,rect.height,false);this.renderer.render(this.scene,this.camera);this.emphasis.draw(activeParts,this.camera);
   this.canvas.dataset.renderer='webgl';this.canvas.dataset.pieces=String(shown);this.canvas.dataset.activePieces=String(activeCount);this.canvas.dataset.step=String(step);this.canvas.setAttribute('aria-label',`조립 단계 ${step+1}의 3D 모델. 부품 ${shown}개 표시. 드래그 또는 방향키로 회전할 수 있어요.`);
  }
- dispose(){for(const p of this.parts.values()){p.outline.geometry.dispose();p.outline.material.dispose();p.mesh.traverse(o=>{if(o.material?.dispose)o.material.dispose();});}this.logo.dispose();this.geo.dispose();this.renderer.dispose();}
+ dispose(){this.emphasis.dispose();for(const p of this.parts.values()){p.outline.geometry.dispose();p.outline.material.dispose();p.mesh.traverse(o=>{if(o.material?.dispose)o.material.dispose();});}this.logo.dispose();this.geo.dispose();this.renderer.dispose();}
 }
 export function paintGuideModel(canvas,options){
  let engine=engines.get(canvas);if(engine instanceof Error)return false;

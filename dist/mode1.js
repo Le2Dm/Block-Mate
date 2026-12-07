@@ -1,15 +1,16 @@
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=7';
-import {updateGestureMeter} from './gesture-feedback.js?v=7';
+import {setGuideParts,showGuideParts} from './guide-parts.js?v=2';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=8';
+import {updateGestureMeter} from './gesture-feedback.js?v=8';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=16';
-import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=2';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=17';
+import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=3';
 import {HandService} from './hand-service.js?v=4';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart,listenForStepQuestion} from './guide-assist.js?v=2';
 import {createPartScanner} from './part-scanner.js?v=3';
-import {createInputDock} from './handsfree-ui.js?v=9';
+import {createInputDock} from './handsfree-ui.js?v=10';
 const $=s=>document.querySelector(s);
 const requestedSet=new URLSearchParams(location.search).get('set');
 const set=requestedSet==='60482'?SET_60482:null;
@@ -29,7 +30,7 @@ const selectedMatches=()=>needs().some(n=>n.part===state.selected);
 const review=()=>state.reviews[state.step]||(state.reviews[state.step]={checked:false,located:false,completed:false});
 const choices=()=>contextParts(PARTS,needs(),set?PART_SHAPES:{});
 const scanParts=Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>({id,name:p.name,detail:p.detail,code:p.elementId?'엘리먼트 번호 '+p.elementId:'기본 부품 예시',image:p.image}));
-const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=2');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
+const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=3');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
 
 function setPaused(value){if(value)scanner.close();state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
 function renderAssist(){
@@ -75,6 +76,7 @@ function update(){
  else if(stream)$('#camera-caption').textContent=control?'가이드 조작 중 · 엄지와 검지를 붙여 집어주세요.':state.zones.length?'등록한 부품 자리 안을 검지로 가리켜주세요.':'부품을 가리키려면 아래에서 자리를 먼저 등록해 주세요.';
  else $('#camera-caption').textContent=set?'카메라 없이도 부품번호와 3D 모델로 조립할 수 있어요.':'예시 화면 · 카메라 없이 버튼과 음성 명령으로 연습할 수 있어요.';
  updateSetGuide();renderAssist();paint();drawCamera();
+ setGuideParts(state.completed?null:String(state.step),state.completed?[]:needs().map(n=>({id:n.part,name:PARTS[n.part].name,detail:PARTS[n.part].elementId?'부품번호 '+PARTS[n.part].elementId:'',qty:n.qty,image:PARTS[n.part].image,draw:canvas=>paintModel(canvas,{part:n.part}),selected:state.selected===n.part,select:()=>choosePart(n.part,'이번 단계 부품')})));
 }
 function modal(title,body,actions=''){
  returnFocus=document.activeElement;
@@ -121,7 +123,7 @@ function showLocation(){
  setView(current().view);
  if(set&&[12,14].includes(current().page)){state.pose.view='free';state.pose.angle=Math.PI-.6;state.pose.pitch=.48;}
  if(set&&current().page===56){state.pose.view='free';state.pose.angle=-Math.PI/2;state.pose.pitch=.5;}
- say(state.selected?`${PARTS[state.selected].name}을 초록색 테두리로 표시한 위치에 연결해 주세요. ${current().why}`:current().text+' 초록색으로 표시한 부품과 연결 방향을 확인해 주세요.');update();playConnection();log('3D 연결 위치 안내');
+ say(state.selected?`${PARTS[state.selected].name}을 파란 외곽선과 화살표로 표시한 위치에 연결해 주세요. ${current().why}`:current().text+' 파란 외곽선과 화살표로 표시한 부품과 연결 방향을 확인해 주세요.');update();playConnection();log('3D 연결 위치 안내');
 }
 function respond(intent){
  if(['compare','where'].includes(intent)&&!state.selected&&stream){state.pending=intent;scanner.capture();return;}
@@ -138,6 +140,7 @@ function command(text,source='직접 입력'){
  if(intent==='pause'){setPaused(true);return;}
  if(intent==='resume'){setPaused(false);return;}
  if(state.paused){say('잠시 멈춘 상태예요. “계속할게”라고 말해 주세요.');return;}
+ if(intent==='show-parts'){if(showGuideParts())say('이번 단계 부품을 다시 보여드릴게요. 1분 뒤 자동으로 숨겨져요.');return;}
  if(intent==='restart'){restart();return;}
  if(scanner.active){const compact=text.replace(/\s+/g,'');const ordinal=/(첫|1번)/.test(compact)?0:/(두번째|2번)/.test(compact)?1:/(세번째|3번)/.test(compact)?2:null;if(ordinal!==null){scanner.confirm(ordinal);return;}}
  const visibleChoices=$('#dialog').open?[...$('#dialog').querySelectorAll('[data-select-part]')].map(b=>b.dataset.selectPart):state.assistOpen&&!state.checkResult?.match?choices():[];
@@ -183,9 +186,10 @@ function onHands(landmarks,time,tracking={}){
  if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowNext:!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});dock.updateGesture(result);state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});dock.updateGesture(result);state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
+ if(result.action==='previous'){moveStep(-1);return;}
  if(result.action==='next'){moveStep(1,true);return;}
  if(result.action==='question')listenForStepQuestion({step:state.step+1,cancelSpeech:()=>{++speechGeneration;speechOutput=false;window.speechSynthesis?.cancel();},startListening:startMic,isListening:()=>state.mic,showPrompt:text=>$('#feedback').textContent=text});
  if(result.pose){for(const key of['angle','pitch','exploded'])if(result.pose[key]!==undefined)state.pose[key]=result.pose[key];if(result.pose.view)state.pose.view=result.pose.view;$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));$('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';paint();}

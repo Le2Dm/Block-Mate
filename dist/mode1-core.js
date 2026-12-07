@@ -1,7 +1,7 @@
 import {OneEuroPointFilter} from './one-euro-filter.js';
 import {worldHandFeatures,handQuality,handednessLabel,matchHands} from './hand-tracking-core.js?v=1';
 import {pinchContact,PinchCalibration,validPinchProfile} from './pinch-contact.js?v=1';
-import {assemblyHandPose,AssemblyGestureDwell} from './assembly-gestures.js?v=2';
+import {assemblyHandPose,AssemblyGestureDwell} from './assembly-gestures.js?v=3';
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export const PRACTICE_STEPS=[
  {title:'긴 블록을 바닥에 놓아요',part:'brick4',qty:1,text:'2 × 4 블록의 돌기가 위를 향하도록 가로로 놓아주세요.',view:'top',why:'바닥에 있는 돌기 여덟 개가 다음 부품을 연결할 기준이에요.'},
@@ -15,6 +15,7 @@ export function parseGuideCommand(value){
  if(/음성꺼|음성끄|마이크꺼|듣기종료/.test(s))return 'mic-off';
  if(/잠깐|잠시멈|일시정지/.test(s))return 'pause';
  if(/계속할|다시계속|이어할|다시진행/.test(s))return 'resume';
+ if(/(?:부품|블록).*(?:보여|표시)|^(?:다시|한번더)보여(?:줘|주세요)?$/.test(s))return 'show-parts';
  if(/(?:현재|이번|지금|이)단계.*(?:설명|어떻게|뭐|무엇|왜|알려|필요)|어떻게(?:해|하|조립|연결)|뭐해야|무엇을해야/.test(s))return 'explain';
  if(/이(?:거|건).*뭐|(?:어떤|무슨)부품|부품.*(?:뭐|찾아|알려)|블록.*(?:뭐|찾아)|잘모르|헷갈|다른부품|다시확인/.test(s))return 'identify';
  if(/닫|취소/.test(s))return 'cancel';
@@ -48,7 +49,7 @@ export function handFeatures(points,wasPinching=false,aspect=1,worldPoints=null,
  const world=worldHandFeatures(worldPoints);
  const contact=pinchContact(pinchRatio,world?.pinchRatio,wasPinching,pinchProfile);
  const assemblyPose=assemblyHandPose(points,aspect,world?worldPoints:null,categories);
- const pinching=contact.pinching&&assemblyPose!=='next';
+ const pinching=contact.pinching&&!['next','previous'].includes(assemblyPose);
  const extended=t=>jointAngle(points[t-3],points[t-2],points[t],aspect)>135&&dist(points[t],points[0],aspect)>dist(points[t-2],points[0],aspect)*1.06;
  const indexExtended=jointAngle(points[5],points[6],points[8],aspect)>132&&dist(points[8],points[0],aspect)>dist(points[6],points[0],aspect)*1.04;
  const othersRelaxed=[12,16,20].filter(t=>!extended(t)).length>=2;
@@ -95,7 +96,7 @@ export class GestureController{
  startPinchCalibration(){this.reset();this.calibration=new PinchCalibration();}
  cancelPinchCalibration(){this.reset();}
  reset(){this.assemblyActions.cancel();this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.candidateSince=0;this.lastTime=null;this.nextId=0;this.needsRelease=false;this.dwell=new TargetDwell();}
- update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[],gestureCategories=[],allowNext=true,allowQuestion=true}={}){
+ update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[],gestureCategories=[],allowNext=true,allowPrevious=true,allowQuestion=true}={}){
   if(this.lastTime!==null&&now<=this.lastTime)return {hands:[],status:'stale'};
   const gap=this.lastTime===null?0:now-this.lastTime;
   if(gap>250){if(this.baseline?.kind==='explode')this.needsRelease=true;this.previous=[];this.baseline=null;this.candidate=null;}
@@ -118,7 +119,7 @@ export class GestureController{
   if(hands.length)this.previous=hands;else this.previous=[];
   const shortcutValid=!blocked&&!this.calibration&&!rejected.length&&hands.length===1;
   const actionHand=hands[0],actionPose=actionHand?.assemblyPose;
-  const actionEnabled=actionPose==='next'?allowNext:actionPose==='question'?allowQuestion:false;
+  const actionEnabled=actionPose==='next'?allowNext:actionPose==='previous'?allowPrevious:actionPose==='question'?allowQuestion:false;
   const shortcut=this.assemblyActions.update(actionPose,now,{valid:shortcutValid&&(!actionPose||actionEnabled),id:actionHand?.id});
   if(shortcut&&actionEnabled){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,...shortcut,assemblyAction:true};}
   if(blocked){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,status:'paused'};}

@@ -1,9 +1,9 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=7';
+import {updateGestureMeter} from './gesture-feedback.js?v=8';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
-import {createInputDock} from './handsfree-ui.js?v=9';
-import {CreativeModel} from './create-3d.js?v=2';
+import {createInputDock} from './handsfree-ui.js?v=10';
+import {CreativeModel} from './create-3d.js?v=3';
 import {HandService} from './hand-service.js?v=4';
-import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp,parseGuideCommand} from './mode1-core.js?v=16';
+import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp,parseGuideCommand} from './mode1-core.js?v=17';
 import {listenForStepQuestion} from './guide-assist.js?v=2';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +148,8 @@ function handsResult(landmarks,time,tracking={}){
  const cursor=$('#model-cursor');
  const blocked=state.paused||!state.config||!['edit','build'].includes(state.phase)||$('#dialog').open||!!drag;
  const inStep=state.phase==='build'&&!state.completed;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked,allowNext:inStep,allowQuestion:inStep});
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked,allowNext:inStep,allowPrevious:inStep&&state.step>0,allowQuestion:inStep});
+ if(result.action==='previous'){targetDwell.reset();cursor.hidden=true;moveStep(-1);return;}
  if(result.action==='next'){targetDwell.reset();cursor.hidden=true;moveStep(1);return;}
  if(result.action==='question')listenForStepQuestion({step:state.step+1,cancelSpeech:()=>{++voiceGeneration;speaking=false;window.speechSynthesis?.cancel();},startListening:startMic,isListening:()=>state.mic,showPrompt:text=>$('#feedback').textContent=text});
  const pointer=pointingHand(result,{mode:state.mode,blocked});
