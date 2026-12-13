@@ -1,4 +1,4 @@
-import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=3';
+import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=6';
 import {PARTS, INITIAL_INVENTORY, PROJECTS, missingParts, adjustInventory, recommendations, classifyQuestion, nextStep} from './model.js';
 import {paintModel, paintTable} from './render.js';
 import {resolveInteraction} from './interaction.js';

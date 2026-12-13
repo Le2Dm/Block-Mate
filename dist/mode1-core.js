@@ -1,7 +1,8 @@
+import {frameHandPose,FrameZoomController} from './frame-zoom.js?v=2';
 import {OneEuroPointFilter} from './one-euro-filter.js';
 import {worldHandFeatures,handQuality,handednessLabel,matchHands} from './hand-tracking-core.js?v=1';
 import {pinchContact,PinchCalibration,validPinchProfile} from './pinch-contact.js?v=1';
-import {assemblyHandPose,AssemblyGestureDwell} from './assembly-gestures.js?v=3';
+import {assemblyHandPose,AssemblyGestureDwell} from './assembly-gestures.js?v=4';
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export const PRACTICE_STEPS=[
  {title:'긴 블록을 바닥에 놓아요',part:'brick4',qty:1,text:'2 × 4 블록의 돌기가 위를 향하도록 가로로 놓아주세요.',view:'top',why:'바닥에 있는 돌기 여덟 개가 다음 부품을 연결할 기준이에요.'},
@@ -15,6 +16,7 @@ export function parseGuideCommand(value){
  if(/음성꺼|음성끄|마이크꺼|듣기종료/.test(s))return 'mic-off';
  if(/잠깐|잠시멈|일시정지/.test(s))return 'pause';
  if(/계속할|다시계속|이어할|다시진행/.test(s))return 'resume';
+ if(/^(?:부품)?가리(?:킬게|킬래|키기(?:모드|켜)?)$/.test(s))return 'assembly';
  if(/(?:부품|블록).*(?:보여|표시)|^(?:다시|한번더)보여(?:줘|주세요)?$/.test(s))return 'show-parts';
  if(/(?:현재|이번|지금|이)단계.*(?:설명|어떻게|뭐|무엇|왜|알려|필요)|어떻게(?:해|하|조립|연결)|뭐해야|무엇을해야/.test(s))return 'explain';
  if(/이(?:거|건).*뭐|(?:어떤|무슨)부품|부품.*(?:뭐|찾아|알려)|블록.*(?:뭐|찾아)|잘모르|헷갈|다른부품|다시확인/.test(s))return 'identify';
@@ -53,7 +55,7 @@ export function handFeatures(points,wasPinching=false,aspect=1,worldPoints=null,
  const extended=t=>jointAngle(points[t-3],points[t-2],points[t],aspect)>135&&dist(points[t],points[0],aspect)>dist(points[t-2],points[0],aspect)*1.06;
  const indexExtended=jointAngle(points[5],points[6],points[8],aspect)>132&&dist(points[8],points[0],aspect)>dist(points[6],points[0],aspect)*1.04;
  const othersRelaxed=[12,16,20].filter(t=>!extended(t)).length>=2;
- return {assemblyPose:pinching?null:assemblyPose,pinching,pinchRatio,worldPinchRatio:world?.pinchRatio,openPalm:indexExtended&&!othersRelaxed&&pinchRatio>.8,depthMismatch:contact.depthMismatch,nearPinch:pinchRatio<.85,pointing:(world?world.indexExtended&&world.othersRelaxed:indexExtended&&othersRelaxed)&&!pinching,
+ return {frame:frameHandPose(points,aspect,world?worldPoints:null),assemblyPose:pinching?null:assemblyPose,pinching,pinchRatio,worldPinchRatio:world?.pinchRatio,openPalm:indexExtended&&!othersRelaxed&&pinchRatio>.8,depthMismatch:contact.depthMismatch,nearPinch:pinchRatio<.85,pointing:(world?world.indexExtended&&world.othersRelaxed:indexExtended&&othersRelaxed)&&!pinching,
   center:{x:(points[4].x+points[8].x)/2,y:(points[4].y+points[8].y)/2},tip:points[8],wrist:points[0],palm};
 }
 // Brief tracking gaps preserve accumulated dwell, but never count as visible dwell time.
@@ -72,11 +74,11 @@ export class TargetDwell{
 }
 // Selection is a separate route. Raw finger shape is never permission to select
 // while manipulating the model, pinching, paused, or receiving unreliable frames.
-export function pointingHand(result,{mode='assembly',blocked=false}={}){
+export function pointingHand(result,{mode='assembly',blocked=false,zones=[]}={}){
  if(blocked||mode!=='assembly'||result.pose)return null;
  if(result.status&&!['assembly','pointing','selected','point-outside','no-zones','many-pointers'].includes(result.status))return null;
- const hands=result.hands||[];if(hands.some(h=>h.pinching||h.nearPinch))return null;
- const pointers=hands.filter(h=>h.pointing);return pointers.length===1?pointers[0]:null;
+ const hands=result.hands||[];const pointers=hands.filter(h=>h.pointing&&!h.pinching&&!h.nearPinch);
+ if(pointers.length===1)return pointers[0];const targets=pointers.filter(h=>zoneAtPoint(h.tip,zones));return targets.length===1?targets[0]:null;
 }
 export function zoneAtPoint(point,zones){
  const hits=zones.filter(z=>point.x>=z.x&&point.x<=z.x+z.w&&point.y>=z.y&&point.y<=z.y+z.h);
@@ -91,13 +93,14 @@ export function screenToVideo(x,y,r,mirror){
  const u=(x-r.x)/r.w;return {x:mirror?1-u:u,y:(y-r.y)/r.h};
 }
 export class GestureController{
- constructor(){this.pinchProfile=null;this.assemblyActions=new AssemblyGestureDwell();this.reset();}
+ constructor(){this.zoomCoaching=false;this.pinchProfile=null;this.assemblyActions=new AssemblyGestureDwell();this.frameZoom=new FrameZoomController();this.reset();}
+ setZoomCoaching(value){this.zoomCoaching=!!value;}
  setPinchProfile(profile){this.pinchProfile=validPinchProfile(profile)?profile:null;this.reset();}
  startPinchCalibration(){this.reset();this.calibration=new PinchCalibration();}
  cancelPinchCalibration(){this.reset();}
- reset(){this.assemblyActions.cancel();this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.candidateSince=0;this.lastTime=null;this.nextId=0;this.needsRelease=false;this.dwell=new TargetDwell();}
- update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[],gestureCategories=[],allowNext=true,allowPrevious=true,allowQuestion=true}={}){
-  if(this.lastTime!==null&&now<=this.lastTime)return {hands:[],status:'stale'};
+ reset(){this.frameZoom.cancel();this.assemblyActions.cancel();this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.candidateSince=0;this.lastTime=null;this.nextId=0;this.needsRelease=false;this.dwell=new TargetDwell();}
+ update(landmarks,{mode='assembly',angle=-.7,pitch=.48,exploded=0,zoom=1,minZoom=.6,maxZoom=1.6,allowZoom=true,zones=[],mirror=true,now=0,blocked=false,aspect=1,worldLandmarks=[],handedness=[],gestureCategories=[],allowNext=true,allowPrevious=true,allowQuestion=true}={}){
+  if(this.lastTime!==null&&now<=this.lastTime){this.frameZoom.cancel();return {hands:[],status:'stale'};}
   const gap=this.lastTime===null?0:now-this.lastTime;
   if(gap>250){if(this.baseline?.kind==='explode')this.needsRelease=true;this.previous=[];this.baseline=null;this.candidate=null;}
   const hands=[],rejected=[],observations=[];
@@ -111,17 +114,27 @@ export class GestureController{
    const hand=handFeatures(points,previous?.pinching,aspect,world,this.pinchProfile,categories);hand.id=previous?.id??++this.nextId;hand.label=label;hand.rawCenter=raw.center;
    // Classify the raw pose above so releasing a pinch never waits for a filter.
    // Each tracked hand/point owns its filter: no shared history across hands or reacquisition.
-   hand.filters=previous?.filters||{center:new OneEuroPointFilter(),tip:new OneEuroPointFilter()};
+   hand.filters=previous?.filters||{center:new OneEuroPointFilter(),tip:new OneEuroPointFilter(),corner:new OneEuroPointFilter()};
    for(const key of ['center','tip'])hand[key]=hand.filters[key].update(hand[key],now,aspect);
+   if(hand.frame)hand.frameCorner=hand.filters.corner.update(hand.frame.corner,now,aspect);else hand.filters.corner.reset();
    hands.push(hand);
   }
   this.lastTime=now;
   if(hands.length)this.previous=hands;else this.previous=[];
-  const shortcutValid=!blocked&&!this.calibration&&!rejected.length&&hands.length===1;
-  const actionHand=hands[0],actionPose=actionHand?.assemblyPose;
+  const targetPointer=mode==='assembly'&&!blocked&&!this.calibration?pointingHand({hands},{mode,zones}):null;
+  const selectingRegistered=!this.zoomCoaching&&!!targetPointer&&!!zoneAtPoint(targetPointer.tip,zones)&&!this.frameZoom.active;
+  if(selectingRegistered){this.frameZoom.cancel();this.frameZoom.release=false;}
+  const frame=this.frameZoom.update(hands,now,{valid:!blocked&&!this.calibration&&!rejected.length,allow:allowZoom&&!selectingRegistered,zoom,minZoom,maxZoom,aspect});
+  if(frame){this.baseline=null;this.candidate=null;this.dwell.reset();this.assemblyActions.cancel();return {hands,...frame};}
+  // A neutral/holding second hand does not cancel an intentional command.
+  // Two command hands are ambiguous and cannot fall through into model rotation.
+  const commandHands=hands.filter(h=>h.assemblyPose),actionHand=commandHands[0],actionPose=actionHand?.assemblyPose;
+  const shortcutValid=!blocked&&!this.calibration&&!rejected.length&&hands.length>0&&commandHands.length<=1;
   const actionEnabled=actionPose==='next'?allowNext:actionPose==='previous'?allowPrevious:actionPose==='question'?allowQuestion:false;
   const shortcut=this.assemblyActions.update(actionPose,now,{valid:shortcutValid&&(!actionPose||actionEnabled),id:actionHand?.id});
+  const commandBlocked=!blocked&&!this.calibration&&!rejected.length&&commandHands.length>0;
   if(shortcut&&actionEnabled){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,...shortcut,assemblyAction:true};}
+  if(commandBlocked){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,status:commandHands.length>1?'many-commands':actionPose+'-unavailable',assemblyAction:true};}
   if(blocked){this.baseline=null;this.candidate=null;this.dwell.reset();return {hands,status:'paused'};}
   if(this.calibration){const calibration=this.calibration.update(rejected.length?[]:hands,now);if(calibration.profile){this.pinchProfile=calibration.profile;this.calibration=null;this.previous=[];this.baseline=null;this.candidate=null;this.dwell.reset();}return {hands,status:calibration.profile?'calibrated':'calibrating',calibration};}
   if(!hands.length){if(this.baseline?.kind==='explode')this.needsRelease=true;this.baseline=null;this.candidate=null;this.dwell.update(null,now);return {hands,status:rejected[0]||'lost'};}
@@ -147,7 +160,7 @@ export class GestureController{
   }
   this.baseline=null;this.candidate=null;this.needsRelease=false;
   const pointers=hands.filter(h=>h.pointing);
-  const pointer=pointingHand({hands},{mode,blocked});
+  const pointer=pointingHand({hands},{mode,blocked,zones});
   if(!pointer){if(hands.some(h=>h.pinching||h.nearPinch))this.dwell.reset();else this.dwell.update(null,now);return {hands,status:pointers.length>1?'many-pointers':'assembly'};}
   const point=pointer.tip,zone=zoneAtPoint(point,zones);
   if(!zone){this.dwell.update(null,now);return {hands,point,status:zones.length?'point-outside':'no-zones'};}

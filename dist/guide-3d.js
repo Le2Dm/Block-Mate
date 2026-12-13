@@ -1,4 +1,4 @@
-import {AssemblyEmphasis} from './assembly-emphasis.js?v=1';
+import {AssemblyEmphasis} from './assembly-emphasis.js?v=3';
 import * as THREE from './vendor/three/three.module.js';
 import {getAssemblyState,PART_SHAPES} from './assembly-60482.js';
 import {blocksFor} from './render.js';
@@ -143,7 +143,7 @@ class GuideRenderer{
   const distance=radius*4+10;this.camera.position.set(center.x+Math.cos(yaw)*Math.cos(elevation)*distance,center.y+Math.sin(elevation)*distance,center.z+Math.sin(yaw)*Math.cos(elevation)*distance);this.camera.up.set(0,1,0);if(view==='top')this.camera.up.set(-1,0,0);this.camera.lookAt(center);this.camera.updateProjectionMatrix();
   this.floor.position.y=bounds.min.y-.05;this.grid.position.y=bounds.min.y-.04;this.grid.visible=elevation>.06;this.floor.visible=elevation>.06;
   this.renderer.setSize(rect.width,rect.height,false);this.renderer.render(this.scene,this.camera);this.emphasis.draw(activeParts,this.camera);
-  this.canvas.dataset.renderer='webgl';this.canvas.dataset.pieces=String(shown);this.canvas.dataset.activePieces=String(activeCount);this.canvas.dataset.step=String(step);this.canvas.setAttribute('aria-label',`조립 단계 ${step+1}의 3D 모델. 부품 ${shown}개 표시. 드래그 또는 방향키로 회전할 수 있어요.`);
+  this.canvas.dataset.zoom=String(Math.round(clamp(zoom,.6,1.55)*100));this.canvas.dataset.renderer='webgl';this.canvas.dataset.pieces=String(shown);this.canvas.dataset.activePieces=String(activeCount);this.canvas.dataset.step=String(step);this.canvas.setAttribute('aria-label',`조립 단계 ${step+1}의 3D 모델. 부품 ${shown}개 표시. 드래그 또는 방향키로 회전할 수 있어요.`);
  }
  dispose(){this.emphasis.dispose();for(const p of this.parts.values()){p.outline.geometry.dispose();p.outline.material.dispose();p.mesh.traverse(o=>{if(o.material?.dispose)o.material.dispose();});}this.logo.dispose();this.geo.dispose();this.renderer.dispose();}
 }

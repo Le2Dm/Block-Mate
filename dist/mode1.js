@@ -1,16 +1,16 @@
 import {setGuideParts,showGuideParts} from './guide-parts.js?v=2';
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=8';
-import {updateGestureMeter} from './gesture-feedback.js?v=8';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=10';
+import {updateGestureMeter} from './gesture-feedback.js?v=11';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
-import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=17';
-import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=3';
+import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=20';
+import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=6';
 import {HandService} from './hand-service.js?v=4';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart,listenForStepQuestion} from './guide-assist.js?v=2';
 import {createPartScanner} from './part-scanner.js?v=3';
-import {createInputDock} from './handsfree-ui.js?v=10';
+import {createInputDock} from './handsfree-ui.js?v=13';
 const $=s=>document.querySelector(s);
 const requestedSet=new URLSearchParams(location.search).get('set');
 const set=requestedSet==='60482'?SET_60482:null;
@@ -30,7 +30,7 @@ const selectedMatches=()=>needs().some(n=>n.part===state.selected);
 const review=()=>state.reviews[state.step]||(state.reviews[state.step]={checked:false,located:false,completed:false});
 const choices=()=>contextParts(PARTS,needs(),set?PART_SHAPES:{});
 const scanParts=Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>({id,name:p.name,detail:p.detail,code:p.elementId?'엘리먼트 번호 '+p.elementId:'기본 부품 예시',image:p.image}));
-const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=3');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
+const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=6');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
 
 function setPaused(value){if(value)scanner.close();state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
 function renderAssist(){
@@ -186,13 +186,13 @@ function onHands(landmarks,time,tracking={}){
  if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});dock.updateGesture(result);state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowZoom:!modelUnavailable,minZoom:.6,maxZoom:1.55,allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});dock.updateGesture(result);state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.action==='previous'){moveStep(-1);return;}
  if(result.action==='next'){moveStep(1,true);return;}
  if(result.action==='question')listenForStepQuestion({step:state.step+1,cancelSpeech:()=>{++speechGeneration;speechOutput=false;window.speechSynthesis?.cancel();},startListening:startMic,isListening:()=>state.mic,showPrompt:text=>$('#feedback').textContent=text});
- if(result.pose){for(const key of['angle','pitch','exploded'])if(result.pose[key]!==undefined)state.pose[key]=result.pose[key];if(result.pose.view)state.pose.view=result.pose.view;$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));$('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';paint();}
+ if(result.pose){for(const key of['angle','pitch','exploded','zoom'])if(result.pose[key]!==undefined)state.pose[key]=result.pose[key];if(result.pose.view)state.pose.view=result.pose.view;$('#explode').value=Math.round(state.pose.exploded*100);$('#explode-value').textContent=`${Math.round(state.pose.exploded*100)}%`;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===state.pose.view)));$('#view-lock').textContent=state.pose.view==='free'?'자유 회전':'시점 고정';paint();}
  if(result.selected)choosePart(result.selected.part,'손가락으로 선택 · 직접 등록한 자리');
  drawCamera();
 }
@@ -204,7 +204,7 @@ function drawCamera(){
  const rect=videoRect(),toPixel=p=>({x:rect.x+(state.mirror?1-p.x:p.x)*rect.w,y:rect.y+p.y*rect.h});
  for(let i=0;i<state.zones.length;i++){const z=state.zones[i],p=toPixel({x:state.mirror?z.x+z.w:z.x,y:z.y});c.strokeStyle=state.selected===z.part?'#005ad2':'#92a4cc';c.lineWidth=state.lastGesture?.zone?.id===z.id?3:1.5;c.setLineDash([5,4]);c.strokeRect(p.x,p.y,z.w*rect.w,z.h*rect.h);c.setLineDash([]);c.font='12px sans-serif';c.fillStyle='#ffffffed';const text=`${i+1} · ${PARTS[z.part].name}`;const tw=c.measureText(text).width+12;c.fillRect(p.x,p.y-23,tw,22);c.fillStyle='#354365';c.fillText(text,p.x+6,p.y-7);}
  const connections=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
- for(const hand of state.lastHands){c.strokeStyle=['rotate','explode','selected'].includes(state.lastGesture?.status)?'#16846e':'#005ad2b0';c.lineWidth=1.5;for(const[a,b]of connections){const p=toPixel(hand[a]),q=toPixel(hand[b]);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();}for(const index of[4,8]){const p=toPixel(hand[index]);c.beginPath();c.arc(p.x,p.y,4,0,Math.PI*2);c.fillStyle='#005ad2';c.fill();}}
+ for(const hand of state.lastHands){c.strokeStyle=['rotate','explode','frame-zoom','selected'].includes(state.lastGesture?.status)?'#16846e':'#005ad2b0';c.lineWidth=1.5;for(const[a,b]of connections){const p=toPixel(hand[a]),q=toPixel(hand[b]);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();}for(const index of[4,8]){const p=toPixel(hand[index]);c.beginPath();c.arc(p.x,p.y,4,0,Math.PI*2);c.fillStyle='#005ad2';c.fill();}}
  const point=state.lastGesture?.point;if(point){const p=toPixel(point);c.beginPath();c.arc(p.x,p.y,12,0,Math.PI*2);c.strokeStyle='#ffffff';c.lineWidth=3;c.stroke();c.beginPath();c.arc(p.x,p.y,12,-Math.PI/2,-Math.PI/2+Math.PI*2*(state.lastGesture.progress||0));c.strokeStyle='#005ad2';c.lineWidth=4;c.stroke();}
  if(state.drag){const {start,end}=state.drag;const a=toPixel({x:Math.min(start.x,end.x),y:Math.min(start.y,end.y)}),b=toPixel({x:Math.max(start.x,end.x),y:Math.max(start.y,end.y)});c.fillStyle='#005ad222';c.strokeStyle='#005ad2';c.lineWidth=2;c.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));c.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));}
 }

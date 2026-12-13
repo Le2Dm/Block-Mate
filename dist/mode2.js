@@ -1,9 +1,9 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=8';
+import {updateGestureMeter} from './gesture-feedback.js?v=11';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
-import {createInputDock} from './handsfree-ui.js?v=10';
-import {CreativeModel} from './create-3d.js?v=3';
+import {createInputDock} from './handsfree-ui.js?v=13';
+import {CreativeModel} from './create-3d.js?v=6';
 import {HandService} from './hand-service.js?v=4';
-import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp,parseGuideCommand} from './mode1-core.js?v=17';
+import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp,parseGuideCommand} from './mode1-core.js?v=20';
 import {listenForStepQuestion} from './guide-assist.js?v=2';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +148,7 @@ function handsResult(landmarks,time,tracking={}){
  const cursor=$('#model-cursor');
  const blocked=state.paused||!state.config||!['edit','build'].includes(state.phase)||$('#dialog').open||!!drag;
  const inStep=state.phase==='build'&&!state.completed;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked,allowNext:inStep,allowPrevious:inStep&&state.step>0,allowQuestion:inStep});
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,mirror:true,now:time,aspect:(video.videoWidth||640)/(video.videoHeight||480),blocked,allowZoom:!!state.config,minZoom:.6,maxZoom:1.6,allowNext:inStep,allowPrevious:inStep&&state.step>0,allowQuestion:inStep});
  if(result.action==='previous'){targetDwell.reset();cursor.hidden=true;moveStep(-1);return;}
  if(result.action==='next'){targetDwell.reset();cursor.hidden=true;moveStep(1);return;}
  if(result.action==='question')listenForStepQuestion({step:state.step+1,cancelSpeech:()=>{++voiceGeneration;speaking=false;window.speechSynthesis?.cancel();},startListening:startMic,isListening:()=>state.mic,showPrompt:text=>$('#feedback').textContent=text});
@@ -169,7 +169,7 @@ async function cameraStart(){
  catch(error){if(generation===cameraGeneration){cameraStop();say(error.name==='NotAllowedError'?'카메라 권한을 허용하거나 화면 조작으로 진행해 주세요.':error.message||'카메라를 시작하지 못했어요.');}}
  finally{if(generation===cameraGeneration){cameraPending=false;$('#camera-toggle').disabled=false;updateDock();}}
 }
-function cameraStop(){++cameraGeneration;cameraPending=false;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;$('#video').hidden=true;$('#hand-overlay').hidden=true;$('#camera-placeholder').hidden=false;$('#camera-state').textContent='카메라 꺼짐';$('#camera-toggle').textContent='카메라 켜기';$('#camera-toggle').disabled=false;$('#model-cursor').hidden=true;gestures.reset();targetDwell.reset();updateDock();}
+function cameraStop(){++cameraGeneration;cameraPending=false;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;$('#video').hidden=true;$('#hand-overlay').hidden=true;$('#camera-placeholder').hidden=false;$('#camera-state').textContent='카메라 꺼짐';$('#camera-toggle').textContent='카메라 켜기';$('#camera-toggle').disabled=false;$('#model-cursor').hidden=true;gestures.reset();targetDwell.reset();updateDock();$('#hand-status').textContent='카메라를 껐어요. 현재 배율은 유지해요.';$('#gesture-feedback progress')?.setAttribute('hidden','');}
 function startMic(){
  if(state.mic)return;
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){say('이 브라우저에서는 음성 입력을 사용할 수 없어요. ‘글로 질문하기’를 열어 입력하세요.');return;}

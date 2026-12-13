@@ -1,4 +1,4 @@
-import {AssemblyEmphasis} from './assembly-emphasis.js?v=1';
+import {AssemblyEmphasis} from './assembly-emphasis.js?v=3';
 import * as THREE from './vendor/three/three.module.js';
 import {LDrawLoader} from './vendor/three/LDrawLoader.js';
 import {LDrawConditionalLineMaterial} from './vendor/three/LDrawConditionalLineMaterial.js';
@@ -34,7 +34,7 @@ export class AssemblyViewer{
   const needed=Math.max(size.y,size.x/this.camera.aspect,size.z),radius=Math.max(needed*.5,this.fullSize*.1,.5),distance=radius/Math.tan(THREE.MathUtils.degToRad(19))*1.45/this.state.zoom;
   const a=this.state.angle,p=this.state.pitch;this.camera.position.set(Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p)).multiplyScalar(distance).add(this.target);this.camera.near=Math.max(.01,distance/500);this.camera.far=distance+this.fullSize*20+100;this.camera.updateProjectionMatrix();this.camera.lookAt(this.target);
   for(const unit of units)if(unit.visible&&unit.userData.index===options.selected&&unit.userData.step!==step&&!options.complete){const b=new THREE.BoxHelper(unit,unit.userData.index===options.selected?0x005ad2:0x16846e);b.material.depthTest=false;b.material.transparent=true;b.material.opacity=.85;this.boxes.push(b);this.scene.add(b);}
-  this.renderer.render(this.scene,this.camera);this.emphasis.draw(options.complete?[]:units.filter(u=>u.visible&&u.userData.step===step),this.camera);this.canvas.setAttribute('aria-label',`3D 조립 모델, ${step+1}단계, ${units.filter(u=>u.visible).length}개 부품 표시`);
+  this.renderer.render(this.scene,this.camera);this.emphasis.draw(options.complete?[]:units.filter(u=>u.visible&&u.userData.step===step),this.camera);this.canvas.dataset.zoom=String(Math.round(this.state.zoom*100));this.canvas.setAttribute('aria-label',`3D 조립 모델, ${step+1}단계, ${units.filter(u=>u.visible).length}개 부품 표시`);
  }
  pick(x,y){if(!this.model)return null;this.raycaster.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),this.camera);const hits=this.raycaster.intersectObjects(this.model.units.filter(u=>u.visible),true);for(const hit of hits){let n=hit.object;while(n&&n.userData.index===undefined)n=n.parent;if(n?.userData.index!==undefined)return n.userData.index;}return null;}
  dispose(){this.emphasis.dispose();if(this.model)disposeObject(this.model.root);for(const b of this.boxes){b.geometry.dispose();b.material.dispose();}this.renderer.dispose();}

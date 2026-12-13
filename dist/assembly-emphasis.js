@@ -64,7 +64,7 @@ export class AssemblyEmphasis{
   try{renderer.xr.enabled=false;renderer.autoClear=true;renderer.setRenderTarget(this.target);renderer.render(this.maskScene,camera);renderer.setRenderTarget(oldTarget);renderer.autoClear=false;renderer.render(this.quadScene,this.quadCamera);}
   finally{renderer.setRenderTarget(oldTarget);renderer.autoClear=auto;renderer.xr.enabled=xr;}
   const obstacles=[];const stage=this.canvas.parentElement;
-  for(const el of stage.querySelectorAll('.guide-side,#guide-camera-preview,.scene-model-controls,.model-zoom,.reference-card,.scene-parts-reopen')){
+  for(const el of stage.querySelectorAll('.guide-side,#guide-camera-preview,.scene-model-controls,.model-zoom,.reference-card,.scene-parts-reopen,.focus-toolbar,.assembly-tools')){
    if(!el.getClientRects().length)continue;const r=el.getBoundingClientRect();obstacles.push({left:r.left-rect.left-5,right:r.right-rect.left+5,top:r.top-rect.top-5,bottom:r.bottom-rect.top+5});
   }
   const boxes=active.map(p=>projectBox(p,camera,width,height)).filter(Boolean),arrows=partArrowLayout(boxes,width,height,obstacles);

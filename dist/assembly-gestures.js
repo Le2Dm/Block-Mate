@@ -13,7 +13,6 @@ export function assemblyHandPose(points,aspect=1,world=null,categories=[]){
  if(palm<1e-5)return null;
  const joint=t=>angle(p[t-3],p[t-2],p[t]);
  const folded=t=>joint(t)<125&&distance(p[t],p[0])<distance(p[t-2],p[0])*1.12;
- const fingersFolded=[12,16,20].every(folded);
  // Direction must agree with image geometry; sideways thumbs and fists stay neutral.
  const imagePalm=Math.hypot((points[0].x-points[9].x)*aspect,points[0].y-points[9].y);
  const up=points[2].y-points[4].y,horizontal=Math.abs((points[4].x-points[2].x)*aspect);
@@ -30,12 +29,17 @@ export function assemblyHandPose(points,aspect=1,world=null,categories=[]){
  const imageFolded=t=>angle(image[t-3],image[t-2],image[t])<145&&distance(image[t],image[0])<distance(image[t-2],image[0])*1.2;
  const curled=t=>folded(t)||imageFolded(t);
  if((thumbUp||thumbDown)&&curled(8)&&[12,16,20].filter(curled).length>=2&&angle(p[2],p[3],p[4])>130&&distance(p[4],p[5])>palm*.5)return thumbUp?'next':'previous';
- const pip=joint(8),dip=angle(p[6],p[7],p[8]);
- const indexLength=distance(p[5],p[6])+distance(p[6],p[7])+distance(p[7],p[8]);
- const reach=distance(p[5],p[8])/Math.max(indexLength,1e-5);
- // Raised proximal index + curved tip distinguish '?' from a fist and pointing.
- const raised=distance(p[6],p[0])>distance(p[5],p[0])+palm*.25&&distance(p[8],p[0])>distance(p[5],p[0])+palm*.15;
- if(fingersFolded&&raised&&pip>=85&&pip<=150&&dip>=40&&dip<=155&&reach>=.45&&reach<=.92&&distance(p[4],p[8])>palm*.65)return 'question';
+ // V sign: two extended fingers, two folded fingers, visibly separated tips.
+ // Evaluate image geometry independently so noisy hidden world joints cannot veto it.
+ const victory=geometry=>{
+  const size=Math.max(distance(geometry[0],geometry[9]),distance(geometry[5],geometry[17]));
+  const extended=t=>angle(geometry[t-3],geometry[t-2],geometry[t])>150&&distance(geometry[t],geometry[0])>distance(geometry[t-2],geometry[0])+size*.3;
+  const bent=t=>angle(geometry[t-3],geometry[t-2],geometry[t])<145&&distance(geometry[t],geometry[0])<distance(geometry[t-2],geometry[0])*1.2;
+  return extended(8)&&extended(12)&&bent(16)&&bent(20)&&distance(geometry[8],geometry[12])>size*.22&&distance(geometry[4],geometry[8])>size*.55;
+ };
+ const imageV=victory(image);
+ // World evidence must agree with visible finger separation, avoiding projected overlap.
+ if(imageV||(useWorld&&victory(p)&&distance(image[8],image[12])>imagePalm*.22&&imageFolded(16)&&imageFolded(20)&&angle(image[5],image[6],image[8])>135&&angle(image[9],image[10],image[12])>135))return 'question';
  return null;
 }
 

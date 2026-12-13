@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assemblyHandPose,AssemblyGestureDwell} from '../dist/assembly-gestures.js';
 import {GestureController,pointingHand,parseGuideCommand} from '../dist/mode1-core.js';
+import {pinchHand} from './frame-zoom-fixtures.mjs';
+import {gestureFeedback} from '../dist/gesture-feedback.js';
 import {listenForStepQuestion} from '../dist/guide-assist.js';
 
 function fist(){
@@ -15,14 +17,15 @@ function fist(){
 }
 function thumbsUp(){const p=fist();p[3]={x:.30,y:.53,z:0};p[4]={x:.29,y:.36,z:0};return p;}
 function thumbsDown(){return thumbsUp().map(p=>({x:1-p.x,y:1-p.y,z:0}));}
-function question(){const p=fist();p[6]={x:.39,y:.43,z:0};p[7]={x:.48,y:.38,z:0};p[8]={x:.52,y:.41,z:0};p[4]={x:.28,y:.70,z:0};return p;}
-function pointer(){const p=question();p[7]={x:.39,y:.33,z:0};p[8]={x:.39,y:.23,z:0};return p;}
+function hooked(){const p=fist();p[6]={x:.39,y:.43,z:0};p[7]={x:.48,y:.38,z:0};p[8]={x:.52,y:.41,z:0};p[4]={x:.28,y:.70,z:0};return p;}
+function question(){const p=hooked();p[6]={x:.39,y:.48,z:0};p[7]={x:.36,y:.34,z:0};p[8]={x:.32,y:.23,z:0};p[10]={x:.48,y:.46,z:0};p[11]={x:.51,y:.33,z:0};p[12]={x:.55,y:.22,z:0};return p;}
+function pointer(){const p=hooked();p[7]={x:.39,y:.33,z:0};p[8]={x:.39,y:.23,z:0};return p;}
 function open(){const p=pointer();for(const t of [12,16,20]){p[t-1]={...p[t-2],y:.40};p[t]={...p[t-2],y:.29};}return p;}
 const run=(g,points,start,end,options={})=>{const out=[];for(let now=start;now<=end;now+=50)out.push(g.update([points],{now,...options}));return out;};
 
-test('thumbs-up and a hooked index are distinct from ordinary pointing, a palm and a fist',()=>{
+test('thumbs-up and a V sign are distinct from ordinary pointing, a palm and a fist',()=>{
  assert.equal(assemblyHandPose(thumbsUp()),'next');assert.equal(assemblyHandPose(question()),'question');
- for(const p of [pointer(),open(),fist()])assert.equal(assemblyHandPose(p),null);
+ for(const p of [pointer(),open(),fist(),hooked()])assert.equal(assemblyHandPose(p),null);
  const sideways=thumbsUp().map(p=>({x:1-p.y,y:p.x,z:0}));assert.equal(assemblyHandPose(sideways),null);
 });
 test('both hands, video aspect ratios and valid world coordinates preserve the question pose',()=>{
@@ -42,7 +45,7 @@ test('a held thumbs-up advances once even after step reset, camera loss or hidin
  run(g,open(),4100,4450);
  assert.equal(run(g,thumbsUp(),4500,5450).filter(r=>r.action==='next').length,1);
 });
-test('a hooked index opens questions once and owns input ahead of part selection',()=>{
+test('a V sign opens questions once and owns input ahead of part selection',()=>{
  const g=new GestureController(),zones=[{id:'part',part:'brick2',x:0,y:0,w:1,h:1}];
  const results=run(g,question(),0,1200,{zones});
  assert.equal(results.filter(r=>r.action==='question').length,1);
@@ -139,4 +142,26 @@ test('previous obeys first-step availability, pause and two-hand guards without 
 test('show-parts requests preserve navigation, identification and connection questions',()=>{
  for(const text of ['부품 다시 보여줘','필요한 블록 보여줘','지금 사용하는 부품 보여줘','다시 보여줘'])assert.equal(parseGuideCommand(text),'show-parts',text);
  for(const [text,intent]of [['다음 단계','next'],['이전 단계','previous'],['이 부품 뭐야','identify'],['어디에 끼워','where'],['위에서 보여줘','top']])assert.equal(parseGuideCommand(text),intent,text);
+});
+
+
+test('one V or thumb command works while the other hand holds a block, regardless of hand ordering',()=>{
+ for(const [command,action] of [[question(),'question'],[thumbsUp(),'next'],[thumbsDown(),'previous']])for(const reverse of [false,true]){
+  const g=new GestureController(),holding=pinchHand(.76),out=[];
+  for(let now=0;now<=1300;now+=50){const pair=[command,holding];out.push(g.update(reverse?pair.reverse():pair,{now,mode:'control'}));}
+  assert.equal(out.filter(r=>r.action===action).length,1,action);
+  assert.equal(out.some(r=>r.pose||r.selected),false);
+ }
+});
+test('competing commands and unavailable actions never fall through to rotating a held block',()=>{
+ for(const pair of [[thumbsUp(),question()],[question(),question()]]){
+  const g=new GestureController();for(let now=0;now<1200;now+=50){const r=g.update(pair,{now,mode:'control'});assert.equal(r.status,'many-commands');assert.equal(r.action,undefined);assert.equal(r.pose,undefined);}
+ }
+ const g=new GestureController();for(let now=0;now<1200;now+=50){const r=g.update([thumbsDown(),pinchHand(.76)],{now,mode:'control',allowPrevious:false});assert.equal(r.status,'previous-unavailable');assert.equal(r.pose,undefined);assert.match(gestureFeedback(r).text,/첫 단계/);}
+});
+test('V question requires separated extended fingers and does not accept old hook, flat palm or pinch',()=>{
+ for(const p of [hooked(),pointer(),open(),fist(),pinchHand()])assert.notEqual(assemblyHandPose(p),'question');
+ const touching=question();touching[12]={...touching[8]};assert.notEqual(assemblyHandPose(touching),'question');
+ const three=question();three[15]={x:.57,y:.34,z:0};three[16]={x:.57,y:.23,z:0};assert.notEqual(assemblyHandPose(three),'question');
+ const p=question(),noisy=p.map(p=>({...p}));noisy[7]={x:.6,y:.7,z:.2};noisy[8]={x:.65,y:.75,z:.2};assert.equal(assemblyHandPose(p,1,noisy),'question');
 });
