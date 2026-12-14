@@ -32,7 +32,7 @@ export function framePair(hands,aspect=1){
 }
 export class FrameZoomController{
  constructor(){this.release=false;this.adjusting=false;this.pending=null;this.active=null;this.lastTime=null;this.neutral=0;this.wasNeutral=false;this.missingSince=null;this.recovering=false;this.absentSince=null;}
- // A reset after a step/camera/mode change must not turn the same held pose into rotation.
+ // Release only rearms frame zoom. It must never lock unrelated inputs.
  cancel(){if(this.pending||this.active||this.adjusting)this.release=true;this.adjusting=false;this.pending=null;this.active=null;this.lastTime=null;this.neutral=0;this.wasNeutral=false;this.missingSince=null;this.recovering=false;this.absentSince=null;}
  update(hands,now,{valid=true,allow=true,zoom=1,minZoom=.6,maxZoom=1.6,aspect=1}={}){
   const dt=this.lastTime===null?0:now-this.lastTime;
@@ -42,17 +42,17 @@ export class FrameZoomController{
   if(!valid||!allow){this.cancel();return null;}
   if(this.release){
    if(!hands.length){this.absentSince??=now;if(now-this.absentSince>=700){this.release=false;this.absentSince=null;return null;}}else this.absentSince=null;
-   const neutral=hands.length>0&&hands.every(h=>!h.frame&&!h.pinching&&!h.nearPinch&&!h.assemblyPose);
+   const neutral=hands.length>0&&!framePair(hands,aspect);
    if(neutral&&this.wasNeutral)this.neutral+=dt<=220?dt:0;else this.neutral=0;this.wasNeutral=neutral;
    if(this.neutral>=300){this.release=false;this.neutral=0;this.wasNeutral=false;return null;}
-   return {status:'frame-release',frameZoom:true};
+   return null;
   }
   const pair=framePair(hands,aspect);
-  if(!pair){if(this.pending||this.active){
+  if(!pair){if(this.pending&&!this.active){this.cancel();this.lastTime=now;return null;}if(this.active){
    this.missingSince??=now;this.recovering=true;if(now-this.missingSince<=240)return {status:'frame-hold',frameZoom:true,zoomPercent:Math.round(zoom*100)};
-   this.cancel();this.lastTime=now;return {status:'frame-release',frameZoom:true};}return null;}
+   this.cancel();this.lastTime=now;return null;}return null;}
   if(this.recovering){this.pending=null;if(this.active){this.active.key=pair.key;this.active.metric=pair.metric;this.active.zoom=this.active.value=clamp(zoom,minZoom,maxZoom);}this.recovering=false;}this.missingSince=null;
-  if(this.active&&pair.key!==this.active.key){this.cancel();this.lastTime=now;return {status:'frame-release',frameZoom:true};}
+  if(this.active&&pair.key!==this.active.key){this.cancel();this.lastTime=now;return null;}
   this.adjusting=false;
   if(!this.active){
    if(!this.pending||this.pending.key!==pair.key)this.pending={key:pair.key,elapsed:0};else this.pending.elapsed+=dt<=220?dt:0;

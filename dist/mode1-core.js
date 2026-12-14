@@ -1,4 +1,4 @@
-import {frameHandPose,FrameZoomController} from './frame-zoom.js?v=2';
+import {frameHandPose,FrameZoomController} from './frame-zoom.js?v=3';
 import {OneEuroPointFilter} from './one-euro-filter.js';
 import {worldHandFeatures,handQuality,handednessLabel,matchHands} from './hand-tracking-core.js?v=1';
 import {pinchContact,PinchCalibration,validPinchProfile} from './pinch-contact.js?v=1';

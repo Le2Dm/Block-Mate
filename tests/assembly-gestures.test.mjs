@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assemblyHandPose,AssemblyGestureDwell} from '../dist/assembly-gestures.js';
 import {GestureController,pointingHand,parseGuideCommand} from '../dist/mode1-core.js';
-import {pinchHand} from './frame-zoom-fixtures.mjs';
+import {framePairPoints,pinchHand} from './frame-zoom-fixtures.mjs';
 import {gestureFeedback} from '../dist/gesture-feedback.js';
 import {listenForStepQuestion} from '../dist/guide-assist.js';
 
@@ -164,4 +164,14 @@ test('V question requires separated extended fingers and does not accept old hoo
  const touching=question();touching[12]={...touching[8]};assert.notEqual(assemblyHandPose(touching),'question');
  const three=question();three[15]={x:.57,y:.34,z:0};three[16]={x:.57,y:.23,z:0};assert.notEqual(assemblyHandPose(three),'question');
  const p=question(),noisy=p.map(p=>({...p}));noisy[7]={x:.6,y:.7,z:.2};noisy[8]={x:.65,y:.75,z:.2};assert.equal(assemblyHandPose(p,1,noisy),'question');
+});
+
+
+test('next, previous and V question work directly after frame zoom without showing two neutral hands',()=>{
+ for(const [command,action] of [[question(),'question'],[thumbsUp(),'next'],[thumbsDown(),'previous']]){
+  const g=new GestureController();for(let now=0;now<=500;now+=50)g.update(framePairPoints(),{now,mode:'control'});
+  const out=[];for(let now=550;now<=2300;now+=50)out.push(g.update([command,pinchHand(.76)],{now,mode:'control'}));
+  assert.equal(out.filter(r=>r.action===action).length,1,action);
+  assert.equal(out.some(r=>r.pose||r.status==='frame-release'),false);
+ }
 });

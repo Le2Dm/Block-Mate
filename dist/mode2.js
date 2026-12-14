@@ -1,9 +1,9 @@
-import {updateGestureMeter} from './gesture-feedback.js?v=11';
+import {updateGestureMeter} from './gesture-feedback.js?v=12';
 import {STOCK,INITIAL_STOCK,GROUPS,CANDIDATES,requirements,shortages,rankCandidates,propose,buildSteps,pieces,parseCreateCommand,availableAlternatives,inventoryDelta} from './create-core.js';
-import {createInputDock} from './handsfree-ui.js?v=13';
+import {createInputDock} from './handsfree-ui.js?v=14';
 import {CreativeModel} from './create-3d.js?v=6';
 import {HandService} from './hand-service.js?v=4';
-import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp,parseGuideCommand} from './mode1-core.js?v=20';
+import {GestureController,TargetDwell,pointingHand,containedVideoRect,clamp,parseGuideCommand} from './mode1-core.js?v=21';
 import {listenForStepQuestion} from './guide-assist.js?v=2';
 
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

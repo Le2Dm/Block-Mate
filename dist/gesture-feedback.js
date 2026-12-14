@@ -6,7 +6,7 @@ export function gestureFeedback(result,{mode='assembly',creative=false}={}){
   'frame-hold':'손을 잠깐 놓쳤어요. 현재 크기는 유지하고 있어요. 양손을 다시 비춰 주세요.',
   'frame-adjust':'양손 엄지·검지를 펴서 마주 보는 프레임을 만들어 주세요. 나머지 손가락은 접어 주세요.',
   'frame-pending':'양손 엄지·검지로 프레임을 유지하세요. 준비가 되면 크기를 조절할 수 있어요.',
-  'frame-release':'현재 크기로 멈췄어요. 손가락을 접거나 손을 편 뒤 다시 조작하세요.',
+  'frame-release':'크기 조절을 마쳤어요. 다른 손동작을 사용할 수 있어요.',
   'frame-zoom':`확대·축소 중 · ${result.zoomPercent??100}%. 프레임을 벌리면 확대, 모으면 축소돼요.`,
   'previous-pending':'엄지만 아래로 내리고 잠깐 유지하세요. 진행 표시가 차면 이전 단계로 돌아가요.',
   'previous-gesture':'이전 단계로 돌아왔어요. 손을 편 뒤 다시 동작해 주세요.',

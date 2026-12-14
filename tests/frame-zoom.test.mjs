@@ -35,13 +35,17 @@ test('small jitter is ignored and uniform camera approach does not become zoom',
 test('zoom respects each viewer limit and feedback reports the applied percentage',()=>{
  const h=harness({minZoom:.7,maxZoom:1.3});h.hold();let r;for(let gap=.37;gap<=.6;gap+=.01)r=h.tick(framePairPoints(gap));r=h.hold(framePairPoints(.6),15);assert.ok(h.zoom<=1.3);assert.ok(h.zoom>1.29);for(let gap=.59;gap>=.18;gap-=.01)r=h.tick(framePairPoints(gap));r=h.hold(framePairPoints(.18),15);assert.ok(h.zoom>=.7);assert.ok(h.zoom<.71);assert.match(gestureFeedback(r).text,new RegExp(String(r.zoomPercent)+'%'));
 });
-test('losing a hand freezes zoom and blocks immediate rotation or separation until visible release',()=>{
- const h=harness();h.hold();h.hold(framePairPoints(.45),15);const value=h.zoom;assert.equal(h.tick(framePairPoints(.45).slice(0,1)).status,'frame-hold');
- for(let i=0;i<15;i++){const r=h.tick([pinchHand(.3),pinchHand(.7)]);assert.ok(['frame-hold','frame-release'].includes(r.status));assert.equal(r.pose,undefined);}
- assert.equal(h.zoom,value);h.hold([openHand()],8);h.tick([pinchHand(.3)]);assert.equal(h.hold([pinchHand(.4)],5).status,'rotate');
+test('loss freezes zoom briefly, then a fresh pinch can rotate without a global release lock',()=>{
+ const h=harness();h.hold();h.hold(framePairPoints(.45),15);const value=h.zoom;
+ assert.equal(h.tick(framePairPoints(.45).slice(0,1)).status,'frame-hold');
+ for(let i=0;i<4;i++)assert.equal(h.tick([pinchHand(.3)]).pose,undefined);
+ const results=[];for(let i=0;i<15;i++)results.push(h.tick([pinchHand(.3)]));
+ assert.equal(h.zoom,value);assert.ok(results.some(r=>r.status==='rotate'));assert.equal(results.some(r=>r.status==='frame-release'),false);
+ const first=results.find(r=>r.status==='rotate');assert.equal(first.pose,undefined);
+ assert.ok(h.hold([pinchHand(.4)],5).pose?.angle!==undefined);
 });
 test('reset, pause, stale time, tracking gaps, and camera loss cannot resume an old frame',()=>{
- for(const kind of ['reset','pause','stale','gap','loss']){const h=harness();h.hold();if(kind==='reset')h.g.reset();if(kind==='pause')h.tick(undefined,{blocked:true});if(kind==='stale')h.g.update(framePairPoints(),{now:h.now});if(kind==='gap')h.g.update(framePairPoints(),{now:h.now+500});if(kind==='loss')h.tick([]);const r=h.tick();assert.equal(r.pose,undefined,kind);assert.ok(['frame-release','stale',...(kind==='loss'?['frame-zoom']:[])].includes(r.status),kind);}
+ for(const kind of ['reset','pause','stale','gap','loss']){const h=harness();h.hold();if(kind==='reset')h.g.reset();if(kind==='pause')h.tick(undefined,{blocked:true});if(kind==='stale')h.g.update(framePairPoints(),{now:h.now});if(kind==='gap')h.g.update(framePairPoints(),{now:h.now+500});if(kind==='loss')h.tick([]);const r=h.tick();assert.equal(r.pose,undefined,kind);assert.ok(['control-ready','stale',...(kind==='loss'?['frame-zoom']:[])].includes(r.status),kind);}
 });
 test('disallowed, clipped, two open palms and calibration never zoom',()=>{
  for(const options of [{blocked:true},{allowZoom:false}]){const h=harness(options);for(let i=0;i<20;i++)assert.equal(h.tick().pose,undefined);}
@@ -67,3 +71,28 @@ test('lowering both hands for 700ms rearms a stopped zoom without requiring a vi
 test('registered part pointing wins over an accidental frame pose before zoom begins',()=>{const pair=framePairPoints();const tip=pair[0][8],zones=[{id:'wanted',part:'brick2',x:tip.x-.03,y:tip.y-.03,w:.06,h:.06}];const h=harness({mode:'assembly',zones});let hits=0;for(let i=0;i<22;i++){const r=h.tick(pair);assert.equal(r.frameZoom,undefined);if(r.selected){hits++;assert.equal(r.selected.part,'brick2');}}assert.equal(hits,1);});
 
 test('explicit zoom practice can start over a registered part without removing ordinary selection priority',()=>{const pair=framePairPoints(),tip=pair[0][8],zones=[{id:'part',x:tip.x-.03,y:tip.y-.03,w:.06,h:.06}];const h=harness({mode:'assembly',zones});h.g.setZoomCoaching(true);assert.equal(h.hold(pair,10).status,'frame-zoom');assert.equal(h.zoom,1);h.g.setZoomCoaching(false);});
+
+
+test('a cancelled frame candidate never blocks a holding hand or the start of another input',()=>{
+ const h=harness();h.hold(undefined,4);const r=h.tick([pinchHand(.3)]);
+ assert.equal(r.status,'pinch-start');assert.equal(r.frameZoom,undefined);
+ assert.equal(h.hold([pinchHand(.3)],5).status,'rotate');
+});
+test('zoom rearms when its frame pose ends, even while another hand keeps holding a block',()=>{
+ const h=harness();h.hold();h.g.reset();h.hold([openHand(),pinchHand(.7)],10);
+ assert.equal(h.g.frameZoom.release,false);assert.equal(h.hold(undefined,10).status,'frame-zoom');
+});
+test('a frozen held frame stays disarmed without swallowing other inputs or repeating zoom',()=>{
+ const h=harness();h.hold();h.g.reset();
+ for(let i=0;i<40;i++){const r=h.tick();assert.equal(r.frameZoom,undefined);assert.equal(r.pose,undefined);}
+ assert.equal(h.g.frameZoom.release,true);
+});
+
+
+test('part pointing with a holding hand works after zoom ends without a two-hand release ritual',()=>{
+ const points=framePairPoints()[0],tip=points[8],zones=[{id:'target',part:'brick2',x:tip.x-.03,y:tip.y-.03,w:.06,h:.06}];
+ const h=harness({mode:'assembly'});h.hold();const results=[];
+ for(let i=0;i<35;i++)results.push(h.tick([points,pinchHand(.7)],{zones}));
+ assert.equal(results.filter(r=>r.selected?.id==='target').length,1);
+ assert.equal(results.some(r=>r.status==='frame-release'||r.pose),false);
+});
