@@ -1,6 +1,6 @@
 import {AssemblyEmphasis} from './assembly-emphasis.js?v=3';
 import * as THREE from './vendor/three/three.module.js';
-import {makePartMesh} from './guide-3d.js?v=6';
+import {makePartMesh} from './guide-3d.js?v=7';
 import {pieces,GROUPS} from './create-core.js';
 
 export class CreativeModel{
@@ -31,14 +31,14 @@ export class CreativeModel{
   if(this.key!==JSON.stringify(config))this.rebuild(config);
   const bounds=new THREE.Box3(),selectedBounds=new THREE.Box3();let visible=0;
   for(const mesh of this.meshes){const p=mesh.userData.piece;mesh.visible=p.step<=step;if(!mesh.visible)continue;visible++;
-   mesh.position.set(...p.position);mesh.position.y+=pose.exploded*p.step*.8;mesh.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material.emissive.set((selected===p.group||step===p.step)?'#304bb8':'#000000');o.material.emissiveIntensity=(selected===p.group||step===p.step)?.3:0;}});mesh.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(mesh);bounds.union(box);if(selected===p.group||step===p.step)selectedBounds.union(box);
+   mesh.position.set(...p.position);mesh.position.y+=pose.exploded*p.step*2.4;mesh.traverse(o=>{if(o.isMesh&&o.material.emissive){o.material.emissive.set((selected===p.group||step===p.step)?'#304bb8':'#000000');o.material.emissiveIntensity=(selected===p.group||step===p.step)?.3:0;}});mesh.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(mesh);bounds.union(box);if(selected===p.group||step===p.step)selectedBounds.union(box);
   }
   const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||bounds.isEmpty())return;
   this.selectionBox.visible=step===99&&!selectedBounds.isEmpty();if(this.selectionBox.visible)this.selectionBox.box.copy(selectedBounds).expandByScalar(.05);
   const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());let yaw=pose.angle,elev=pose.pitch;
   if(pose.view==='front'){yaw=0;elev=.05;}if(pose.view==='back'){yaw=Math.PI;elev=.12;}if(pose.view==='side'){yaw=Math.PI/2;elev=.08;}if(pose.view==='top'){yaw=0;elev=Math.PI/2;}
   const aspect=rect.width/rect.height,radius=Math.max(3,size.length()/2),half=radius*1.18*Math.max(1,1/aspect)/(pose.zoom||1);
-  Object.assign(this.camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half,near:.1,far:200});this.camera.position.set(center.x+Math.cos(yaw)*Math.cos(elev)*30,center.y+Math.sin(elev)*30,center.z+Math.sin(yaw)*Math.cos(elev)*30);this.camera.up.set(pose.view==='top'?-1:0,pose.view==='top'?0:1,0);this.camera.lookAt(center);this.camera.updateProjectionMatrix();
+  Object.assign(this.camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half,near:.1,far:200});this.camera.position.set(center.x+Math.cos(yaw)*Math.cos(elev)*Math.max(30,radius*3),center.y+Math.sin(elev)*Math.max(30,radius*3),center.z+Math.sin(yaw)*Math.cos(elev)*Math.max(30,radius*3));this.camera.up.set(pose.view==='top'?-1:0,pose.view==='top'?0:1,0);this.camera.lookAt(center);this.camera.updateProjectionMatrix();
   this.renderer.setSize(rect.width,rect.height,false);this.renderer.render(this.scene,this.camera);this.scene.updateMatrixWorld(true);this.emphasis.draw(this.meshes.filter(m=>m.visible&&m.userData.piece.step===step),this.camera);this.canvas.dataset.pieces=String(visible);this.canvas.dataset.zoom=String(Math.round((pose.zoom||1)*100));this.canvas.dataset.renderer='webgl';this.canvas.setAttribute('aria-label',`자동차 3D 모델, ${visible}개 부품. ${selected?GROUPS[selected]+' 선택됨. ':''}드래그로 회전하고 부분을 눌러 선택하세요.`);
  }
  pick(x,y){if(this.lost)return null;this.ray.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),this.camera);const hits=this.ray.intersectObjects(this.meshes,true);for(const hit of hits){let o=hit.object;while(o&&o!==this.root){if(o.userData.piece&&o.visible&&o.parent?.visible)return o.userData.piece.group;o=o.parent;}}return null;}

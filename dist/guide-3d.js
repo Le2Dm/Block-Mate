@@ -126,7 +126,8 @@ class GuideRenderer{
   for(const[id,entry]of this.parts){const p=byId.get(id);entry.mesh.visible=!!p&&p.visible!==false;entry.outline.visible=false;if(!entry.mesh.visible)continue;shown++;
    const selected=!!p.active&&!options.completed;
    if(selected)activeCount++;
-   const separation=Math.max(0,Math.round(p.position[1]/1.2))*clamp(exploded,0,1)*.58;
+   // Triple the layer gap so the connection faces are visible at full separation.
+   const separation=Math.max(0,Math.round(p.position[1]/1.2))*clamp(exploded,0,1)*1.74;
    entry.mesh.position.set(p.position[0],p.position[1]+separation,p.position[2]);entry.mesh.rotation.set(...p.rotation);entry.mesh.updateMatrixWorld(true);
    const b=new THREE.Box3().setFromObject(entry.mesh);bounds.union(b);if(selected&&!options.completed){const lift=type==='firetruck'?1.8:1.2;const incoming=b.clone();incoming.min.y+=lift;incoming.max.y+=lift;bounds.union(incoming);entry.mesh.position.y+=(1-clamp(animation,0,1))*lift;}
    entry.mesh.updateMatrixWorld(true);if(highlight&&selected)activeParts.push(entry.mesh);

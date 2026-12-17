@@ -3,7 +3,7 @@ import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guid
 import {createPartScanner} from './part-scanner.js?v=3';
 import {prepareModel,officialInstructions} from './ldraw-core.js';
 import {resolveModel} from './model-store.js';
-import {parseModel,AssemblyViewer,disposeObject} from './ldraw-model.js?v=5';
+import {parseModel,AssemblyViewer,disposeObject} from './ldraw-model.js?v=6';
 import {parseGuideCommand,GestureController,TargetDwell,pointingHand,clamp,containedVideoRect} from './mode1-core.js?v=21';
 import {HandService} from './hand-service.js?v=4';
 import {createInputDock} from './handsfree-ui.js?v=14';

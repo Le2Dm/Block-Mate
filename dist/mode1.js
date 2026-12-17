@@ -5,7 +5,7 @@ import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
 import {paintModel,paintTable} from './render.js';
 import {PRACTICE_STEPS,parseGuideCommand,GestureController,clamp,containedVideoRect,screenToVideo} from './mode1-core.js?v=21';
-import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=6';
+import {paintGuideModel,disposeGuideModel} from './guide-3d.js?v=7';
 import {HandService} from './hand-service.js?v=4';
 import {PART_SHAPES} from './assembly-60482.js';
 import {contextParts,spokenPart,listenForStepQuestion} from './guide-assist.js?v=2';
@@ -30,7 +30,7 @@ const selectedMatches=()=>needs().some(n=>n.part===state.selected);
 const review=()=>state.reviews[state.step]||(state.reviews[state.step]={checked:false,located:false,completed:false});
 const choices=()=>contextParts(PARTS,needs(),set?PART_SHAPES:{});
 const scanParts=Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>({id,name:p.name,detail:p.detail,code:p.elementId?'엘리먼트 번호 '+p.elementId:'기본 부품 예시',image:p.image}));
-const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=6');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
+const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=7');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
 
 function setPaused(value){if(value)scanner.close();state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
 function renderAssist(){

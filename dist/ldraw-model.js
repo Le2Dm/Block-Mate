@@ -26,12 +26,13 @@ export class AssemblyViewer{
   if(!this.model)return;this.step=step;Object.assign(this.state,options);const{units,root}=this.model;
   for(const b of this.boxes){this.scene.remove(b);b.geometry.dispose();b.material.dispose();}this.boxes=[];
   const visible=new THREE.Box3();
-  for(const unit of units){unit.visible=unit.userData.step<=step||options.complete===true;unit.position.copy(unit.userData.base);if(unit.visible){const offset=unit.userData.center.clone().sub(this.bounds.getCenter(new THREE.Vector3()));if(offset.lengthSq()<.01)offset.set(0,1,0);offset.normalize().multiplyScalar(this.state.exploded*this.fullSize*.22*20);offset.y*=-1;offset.z*=-1;unit.position.add(offset);}}
+  for(const unit of units){unit.visible=unit.userData.step<=step||options.complete===true;unit.position.copy(unit.userData.base);if(unit.visible){const offset=unit.userData.center.clone().sub(this.bounds.getCenter(new THREE.Vector3()));if(offset.lengthSq()<.01)offset.set(0,1,0);offset.normalize().multiplyScalar(this.state.exploded*this.fullSize*.66*20);offset.y*=-1;offset.z*=-1;unit.position.add(offset);}}
   root.updateMatrixWorld(true);
   for(const u of units)if(u.visible)visible.union(new THREE.Box3().setFromObject(u));
   if(visible.isEmpty())visible.copy(this.bounds);this.target=visible.getCenter(new THREE.Vector3());const size=visible.getSize(new THREE.Vector3()),w=this.canvas.clientWidth||600,h=this.canvas.clientHeight||500;
   this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
-  const needed=Math.max(size.y,size.x/this.camera.aspect,size.z),radius=Math.max(needed*.5,this.fullSize*.1,.5),distance=radius/Math.tan(THREE.MathUtils.degToRad(19))*1.45/this.state.zoom;
+  // Fit the expanded bounding sphere at every angle, including narrow screens.
+  const radius=Math.max(size.length()*.5,this.fullSize*.1,.5),halfFov=Math.min(THREE.MathUtils.degToRad(19),Math.atan(Math.tan(THREE.MathUtils.degToRad(19))*this.camera.aspect)),distance=radius/Math.sin(halfFov)*1.08/this.state.zoom;
   const a=this.state.angle,p=this.state.pitch;this.camera.position.set(Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p)).multiplyScalar(distance).add(this.target);this.camera.near=Math.max(.01,distance/500);this.camera.far=distance+this.fullSize*20+100;this.camera.updateProjectionMatrix();this.camera.lookAt(this.target);
   for(const unit of units)if(unit.visible&&unit.userData.index===options.selected&&unit.userData.step!==step&&!options.complete){const b=new THREE.BoxHelper(unit,unit.userData.index===options.selected?0x005ad2:0x16846e);b.material.depthTest=false;b.material.transparent=true;b.material.opacity=.85;this.boxes.push(b);this.scene.add(b);}
   this.renderer.render(this.scene,this.camera);this.emphasis.draw(options.complete?[]:units.filter(u=>u.visible&&u.userData.step===step),this.camera);this.canvas.dataset.zoom=String(Math.round(this.state.zoom*100));this.canvas.setAttribute('aria-label',`3D 조립 모델, ${step+1}단계, ${units.filter(u=>u.visible).length}개 부품 표시`);
