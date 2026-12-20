@@ -1,4 +1,4 @@
-import {applySceneGuideLayout} from './guide-scene.js?v=20261220';
+import {applySceneGuideLayout} from './guide-scene.js?v=20261220b';
 const $=selector=>document.querySelector(selector);
 function disclosure(label,className){
  const el=document.createElement('details');el.className=className;

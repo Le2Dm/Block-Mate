@@ -1,6 +1,7 @@
+import {inspectHands,inspectionPose,partCommand} from './part-closeup.js';
 import {reportHands} from './assembly-help.js';
-import {setGuideParts,showGuideParts} from './guide-parts.js?v=20261220';
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=20261220';
+import {setGuideParts,showGuideParts,enlargeParts} from './guide-parts.js?v=20261220b';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=20261220b';
 import {updateGestureMeter} from './gesture-feedback.js?v=12';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
@@ -77,7 +78,7 @@ function update(){
  else if(stream)$('#camera-caption').textContent=control?'가이드 조작 중 · 엄지와 검지를 붙여 집어주세요.':state.zones.length?'등록한 부품 자리 안을 검지로 가리켜주세요.':'부품을 가리키려면 아래에서 자리를 먼저 등록해 주세요.';
  else $('#camera-caption').textContent=set?'카메라 없이도 부품번호와 3D 모델로 조립할 수 있어요.':'예시 화면 · 카메라 없이 버튼과 음성 명령으로 연습할 수 있어요.';
  updateSetGuide();renderAssist();paint();drawCamera();
- setGuideParts(state.completed?null:String(state.step),state.completed?[]:needs().map(n=>({id:n.part,name:PARTS[n.part].name,detail:PARTS[n.part].elementId?'부품번호 '+PARTS[n.part].elementId:'',qty:n.qty,image:PARTS[n.part].image,draw:canvas=>paintModel(canvas,{part:n.part}),selected:state.selected===n.part,select:()=>choosePart(n.part,'이번 단계 부품')})));
+ setGuideParts(state.completed?null:String(state.step),state.completed?[]:needs().map(n=>({id:n.part,info:PARTS[n.part].detail,practice:set?null:{...PARTS[n.part],kind:'brick'},name:PARTS[n.part].name,detail:PARTS[n.part].elementId?'부품번호 '+PARTS[n.part].elementId:'',qty:n.qty,image:PARTS[n.part].image,draw:canvas=>paintModel(canvas,{part:n.part}),selected:state.selected===n.part,select:()=>choosePart(n.part,'이번 단계 부품')})));
 }
 function modal(title,body,actions=''){
  returnFocus=document.activeElement;
@@ -135,7 +136,7 @@ function respond(intent){
 function command(text,source='직접 입력'){
  text=String(text||'').trim();if(!text)return;
  if(text===lastCommand&&performance.now()-lastCommandAt<900)return;lastCommand=text;lastCommandAt=performance.now();
- $('#heard').textContent=text;log('명령',`${text} · ${source}`);const intent=parseGuideCommand(text);
+ $('#heard').textContent=text;log('명령',`${text} · ${source}`);const intent=parseGuideCommand(text);if(!state.paused&&intent!=='mic-off'&&partCommand(text,enlargeParts)){gestures.reset();return;}
  if(intent==='mic-off'){stopMic();say('음성 입력을 껐어요.');return;}
  if(intent==='cancel'){scanner.close();state.pending=null;state.drawing=false;closeModal();say('현재 요청을 취소했어요. 조립 단계는 그대로 유지해요.');update();return;}
  if(intent==='pause'){setPaused(true);return;}
@@ -187,7 +188,7 @@ function onHands(landmarks,time,tracking={}){
  if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowZoom:!modelUnavailable,minZoom:.6,maxZoom:1.55,allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});if(reportHands(result,landmarks.length,state,()=>gestures.reset(),startMic))return;dock.updateGesture(result);state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...(inspectionPose()||state.pose),zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowZoom:!modelUnavailable,minZoom:.6,maxZoom:1.55,allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});if(inspectHands(result))return;if(reportHands(result,landmarks.length,state,()=>gestures.reset(),startMic))return;dock.updateGesture(result);state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.action==='previous'){moveStep(-1);return;}

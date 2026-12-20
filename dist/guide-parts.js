@@ -1,3 +1,4 @@
+import {openPart} from './part-closeup.js';
 import {PartsVisibility} from './parts-visibility.js?v=1';
 const CSS=String.raw`
 .scene-guide.fit-guide main[data-parts-visible="true"]{grid-template-rows:36px 90px minmax(0,1fr) 88px}
@@ -23,15 +24,17 @@ export function installGuideParts({main,layout,stage}){
  const render=()=>{
   const size=innerWidth<=850?1:2,pages=Math.max(1,Math.ceil(parts.length/size));page=Math.min(page,pages-1);items.replaceChildren();
   for(const part of parts.slice(page*size,(page+1)*size)){
-   const button=document.createElement('button');button.type='button';button.className='scene-parts-item';button.setAttribute('aria-pressed',String(!!part.selected));button.onclick=()=>part.select?.();
+   const button=document.createElement('button');button.type='button';button.className='scene-parts-item';button.setAttribute('aria-pressed',String(!!part.selected));button.onclick=()=>{const list=parts,i=list.indexOf(part);part.select?.();if(!document.querySelector('dialog[open]'))openPart(list,i)};
    if(part.image){const image=document.createElement('img');image.src=part.image;image.alt=part.name;button.append(image);}else if(part.draw){const canvas=document.createElement('canvas');canvas.width=canvas.height=100;canvas.setAttribute('aria-label',part.name);button.append(canvas);requestAnimationFrame(()=>{if(canvas.isConnected&&!bar.hidden)part.draw(canvas);});}
-   const copy=document.createElement('span'),name=document.createElement('strong'),detail=document.createElement('small');name.textContent=part.name;detail.textContent=[part.detail,`${part.qty}개`].filter(Boolean).join(' · ');copy.append(name,detail);button.append(copy);items.append(button);
+   const copy=document.createElement('span'),name=document.createElement('strong'),detail=document.createElement('small');name.textContent=part.name;detail.textContent=[part.detail,`${part.qty}개`].filter(Boolean).join(' · ');const big=document.createElement('em');big.textContent=part.qty+'개 · 크게 보기';detail.textContent=part.detail||'';copy.append(name,big,detail);button.append(copy);items.append(button);
   }
   nav.hidden=pages<=1;prev.disabled=page===0;next.disabled=page===pages-1;count.textContent=`${page+1}/${pages}`;
  };
  prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};hide.onclick=()=>visibility.hide();reopen.onclick=()=>visibility.show();window.addEventListener('resize',render);
- view={set(key,value){const nextSignature=JSON.stringify(value.map(({id,name,detail,qty,image,selected})=>({id,name,detail,qty,image,selected})));const changed=key!==stepKey;stepKey=key;parts=value;if(changed)page=0;if(changed||nextSignature!==signature){signature=nextSignature;render();}visibility.setStep(key);},show:()=>visibility.show()};
+ view={set(key,value){const nextSignature=JSON.stringify(value.map(({id,name,detail,qty,image,selected})=>({id,name,detail,qty,image,selected})));const changed=key!==stepKey;stepKey=key;parts=value;if(changed)page=0;if(changed||nextSignature!==signature){signature=nextSignature;render();}visibility.setStep(key);},zoom:()=>{if(!parts.length)return false;const i=parts.findIndex(p=>p.selected);openPart(parts,i<0?page*(innerWidth<=850?1:2):i);return true},show:()=>visibility.show()};
  window.addEventListener('pagehide',()=>{visibility.dispose();window.removeEventListener('resize',render);},{once:true});
 }
 export function setGuideParts(key,parts){view?.set(parts.length?key:null,parts);}
 export function showGuideParts(){return view?.show()||false;}
+
+export function enlargeParts(){return view?.zoom()||false}
