@@ -1,7 +1,7 @@
 import {inspectHands,inspectionPose,partCommand} from './part-closeup.js';
-import {reportHands} from './assembly-help.js';
-import {setGuideParts,showGuideParts,enlargeParts} from './guide-parts.js?v=20261220b';
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=20261220b';
+import {reportHands} from './assembly-help.js?v=2';
+import {setGuideParts,showGuideParts,enlargeParts} from './guide-parts.js?v=20261220c';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=20261220c';
 import {updateGestureMeter} from './gesture-feedback.js?v=12';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';

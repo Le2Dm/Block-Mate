@@ -23,7 +23,7 @@ export function installHelp({stage,side,footer}){
  side.querySelector('.scene-step-heading button').hidden=true;
  const center=document.createElement('div');
  center.className='bm-center';
- center.innerHTML='<div><strong>손동작으로 조립하기</strong><p>카메라를 켜고 엄지를 올리면 다음 단계로 이동해요.</p><progress max="1" hidden></progress></div><section hidden><button>다시 시도</button><button>음성으로 진행</button></section><button>손동작 가이드</button>';
+ center.innerHTML='<div><strong>손동작으로 조립하기</strong><p>카메라를 켜고 엄지를 올리면 다음 단계로 이동해요.</p><progress max="1" hidden></progress></div><section hidden><button>음성으로 진행</button></section><button>손동작 가이드</button>';
  footer.querySelector('#next').before(center);
  const [label,copy,meter,choices,guide]=center.querySelectorAll('strong,p,progress,section,:scope > button');
  const badge=$('.guide-camera-heading strong');
@@ -34,6 +34,7 @@ export function installHelp({stage,side,footer}){
  document.body.append(dialog);
  const [camera,done]=dialog.querySelectorAll('button');
  const practice=dialog.querySelector('p');
+ let missingSince=null,recoveredUntil=0;
  let pending="",misses=[];
  let retry,voice,failedAt=0,hold=0,practiceDone=false,release=false;
  const active=()=>!!$('#video').srcObject;
@@ -56,13 +57,12 @@ export function installHelp({stage,side,footer}){
   retry?.();
  };
  try{if(!localStorage.getItem('bm-guide-seen-1'))show()}catch{}
- const [again,speak]=choices.children;
+ const [speak]=choices.children;
  function clear(){
-  failedAt=hold=0;pending='';misses=[];choices.hidden=meter.hidden=true;
+  missingSince=null;recoveredUntil=0;failedAt=hold=0;pending='';misses=[];choices.hidden=meter.hidden=true;
   label.textContent='손동작으로 조립하기';copy.textContent='카메라를 켜고 엄지를 올리면 다음 단계로 이동해요.';
   badge.textContent='내 카메라';badge.style.color='';
  }
- again.onclick=()=>{retry?.();clear();copy.textContent='손을 펴고 다시 동작해 주세요.'};
  speak.onclick=()=>{voice?.();choices.hidden=true;copy.textContent='마이크 상태를 확인한 뒤 “다음 단계” 또는 “이전 단계”라고 말해 보세요.'};
  new MutationObserver(()=>{if(!active()){clear();camera.hidden=false;release=false}}).observe($('#video'),{attributes:true,attributeFilter:['hidden']});
  handle=(r,count,state,reset,startMic)=>{
@@ -82,6 +82,17 @@ export function installHelp({stage,side,footer}){
   badge.style.color=count?'#007448':'#754600';
   if(state.paused){clear();label.textContent='입력 일시 정지';copy.textContent='설정에서 입력을 다시 시작해 주세요.';return}
   const error=['lost','edge','too-small','too-close','uncertain','stale','pinch-depth','many-commands','point-outside','many-pointers'].includes(s);
+  if(s==='lost'){
+   missingSince??=now;
+   recoveredUntil=0;
+   pending='';
+  }else if(missingSince!==null && count && !error && s!=='paused'){
+   if(now-missingSince>=450){
+    misses=[];pending='';hold=0;recoveredUntil=now+1800;
+   }
+   missingSince=null;
+  }
+  if(error||r.action||f.active||f.progress!=null)recoveredUntil=0;
   if(error){failedAt||=now}else failedAt=0;
   if(!error && s?.endsWith?.('-pending'))pending=s;
   else if(pending && !r.action && !f.active){
@@ -89,7 +100,14 @@ export function installHelp({stage,side,footer}){
    misses.push(now);pending='';
   }
   if(r.action||f.active){pending='';misses=[]}
+  misses=misses.filter(t=>now-t<9000);
   choices.hidden=(!error||now-failedAt<2400)&&misses.length<2;
+  if(now<recoveredUntil){
+   choices.hidden=meter.hidden=true;
+   label.textContent='✓ 손이 다시 인식됐어요';
+   copy.textContent='바로 손동작을 이어가세요.';
+   return;
+  }
   if(now<hold&&!r.action)return;
   meter.hidden=f.progress==null;meter.value=f.progress||0;
   label.textContent=(f.active?'✓ ':'')+(labels[s]|| (error?'손 인식을 확인해 주세요':'손동작 대기 중'));

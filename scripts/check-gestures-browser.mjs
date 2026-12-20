@@ -58,9 +58,10 @@ try{
  const wait=async(expr)=>{const until=Date.now()+15000;while(Date.now()<until){if(await evaluate(expr))return;await new Promise(r=>setTimeout(r,100));}throw new Error('Browser condition timed out: '+expr);};
  const poseSource=`
   function fist(){const p=Array.from({length:21},()=>({x:.5,y:.65,z:0}));p[0]={x:.5,y:.88,z:0};for(const [m,x]of [[5,.39],[9,.48],[13,.57],[17,.65]]){p[m]={x,y:.65,z:0};p[m+1]={x,y:.51,z:0};p[m+2]={x:x+.035,y:.58,z:0};p[m+3]={x:x+.015,y:.70,z:0};}p[1]={x:.39,y:.79,z:0};p[2]={x:.31,y:.69,z:0};p[3]={x:.35,y:.64,z:0};p[4]={x:.42,y:.63,z:0};return p;}
+  function openPalm(){const p=fist();for(const j of [5,9,13,17]){p[j+2].y=.4;p[j+3].y=.3}p[4]={x:.19,y:.58,z:0};return p}
   function thumb(){const p=fist();p[3]={x:.30,y:.53,z:0};p[4]={x:.29,y:.36,z:0};return p;}
   function question(){const p=fist();p[6]={x:.39,y:.48,z:0};p[7]={x:.36,y:.34,z:0};p[8]={x:.32,y:.23,z:0};p[10]={x:.48,y:.46,z:0};p[11]={x:.51,y:.33,z:0};p[12]={x:.55,y:.22,z:0};return p;}
-  window.__time=0;window.feedPose=(kind,duration)=>{const p=kind==='next'?thumb():kind==='question'?question():fist();for(let i=0;i<=duration;i+=50){window.__time+=50;__guide.feed([p],window.__time);}};
+  window.__time=0;window.feedPose=(kind,duration)=>{const p=kind==='palm'?openPalm():kind==='next'?thumb():kind==='question'?question():fist();for(let i=0;i<=duration;i+=50){window.__time+=50;__guide.feed([p],window.__time);}};
  `;
  const report=[];
  for(const [page,ready]of [['mode1.html?set=60482',`document.querySelector('#step-count')?.textContent==='1 / 28'`],['mode1.html',`document.querySelector('#step-count')?.textContent==='1 / 5'`],['model-guide.html?set=30051',`document.querySelector('#camera-toggle')?.disabled===false`],['mode2.html',`!!window.__guide`]]){
@@ -100,7 +101,9 @@ try{
    await new Promise(resolve=>setTimeout(resolve,2550));
    await evaluate("__guide.feed([],__time+=50)");
    assert.ok(await evaluate("!document.querySelector('.bm-center section').hidden"),'recovery options after hand loss');
-   await evaluate("document.querySelector('.bm-center section button').click()");
+   await evaluate("feedPose('palm',500)");
+   assert.ok(await evaluate("document.querySelector('.bm-center section').hidden && document.querySelector('.bm-center strong').textContent.includes('다시 인식')"),'automatic recovery without a tap');
+   assert.equal(await evaluate('__guide.state.step'),0,'returning hand preserves step');
   }
   if(await evaluate("__guide.state.mode!=='control'"))await evaluate(`document.querySelector('#model-rotation-lock').click()`);
   assert.equal(await evaluate('__guide.state.mode'),'control',page+' unlock rotation');
