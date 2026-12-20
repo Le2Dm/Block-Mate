@@ -1,0 +1,10 @@
+.bm-help>div>b{display:grid;place-items:center}
+.bm-help svg{display:block;width:68px;height:48px}
+.gesture-tip{position:fixed;z-index:1000;top:46%;left:50%;transform:translate(-50%,-50%);width:min(380px,90vw);max-height:86dvh;overflow:auto;box-sizing:border-box;display:flex;align-items:center;flex-direction:column;text-align:center;padding:20px 22px 23px;gap:10px;color:#152d52;background:#ffffffea;backdrop-filter:blur(5px);box-shadow:0 8px 30px #102c5a15;border:1px solid #aacbff;border-radius:20px;pointer-events:none;word-break:keep-all}
+.gesture-tip button{pointer-events:auto;position:absolute;top:8px;right:10px;padding:0;background:transparent;color:#416089;font-size:23px;min-height:34px;width:34px}
+.gesture-tip strong{font-size:18px;color:#005bd5}
+.gesture-tip svg{height:min(136px,24dvh);width:200px;flex:none}
+.gesture-tip b{font-size:19px;line-height:1.35}
+.gesture-tip span{font-size:15px;line-height:1.45}
+.gesture-tip i{background:#0564e4;width:100%;height:3px;transform-origin:left;animation:coach-time 8.5s linear forwards}
+@keyframes coach-time{to{transform:scaleX(0)}}

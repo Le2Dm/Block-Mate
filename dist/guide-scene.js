@@ -1,6 +1,6 @@
-import {installHelp} from './assembly-help.js?v=2';
+import {installHelp} from './assembly-help.js?v=3';
 import {installGuideFocus} from './guide-focus.js?v=2';
-import {installGuideParts} from './guide-parts.js?v=20261220c';
+import {installGuideParts} from './guide-parts.js?v=20261220d';
 const SCENE_CSS=String.raw`
 body.fit-guide.scene-guide{grid-template-rows:52px minmax(0,1fr)}
 .scene-guide.fit-guide main{max-width:none;width:100%;padding:10px 18px 12px;grid-template-rows:36px minmax(0,1fr) 88px;gap:8px}

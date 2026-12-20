@@ -1,7 +1,8 @@
+import {gestureQuestion} from './gesture-coach.js';
 import {inspectHands,inspectionPose,partCommand} from './part-closeup.js';
-import {reportHands} from './assembly-help.js?v=2';
-import {setGuideParts,showGuideParts,enlargeParts} from './guide-parts.js?v=20261220c';
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=20261220c';
+import {reportHands} from './assembly-help.js?v=3';
+import {setGuideParts,showGuideParts,enlargeParts} from './guide-parts.js?v=20261220d';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=20261220d';
 import {updateGestureMeter} from './gesture-feedback.js?v=12';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
@@ -136,7 +137,7 @@ function respond(intent){
 function command(text,source='직접 입력'){
  text=String(text||'').trim();if(!text)return;
  if(text===lastCommand&&performance.now()-lastCommandAt<900)return;lastCommand=text;lastCommandAt=performance.now();
- $('#heard').textContent=text;log('명령',`${text} · ${source}`);const intent=parseGuideCommand(text);if(!state.paused&&intent!=='mic-off'&&partCommand(text,enlargeParts)){gestures.reset();return;}
+ $('#heard').textContent=text;log('명령',`${text} · ${source}`);if(!state.paused&&gestureQuestion(text,say))return;const intent=parseGuideCommand(text);if(!state.paused&&intent!=='mic-off'&&partCommand(text,enlargeParts)){gestures.reset();return;}
  if(intent==='mic-off'){stopMic();say('음성 입력을 껐어요.');return;}
  if(intent==='cancel'){scanner.close();state.pending=null;state.drawing=false;closeModal();say('현재 요청을 취소했어요. 조립 단계는 그대로 유지해요.');update();return;}
  if(intent==='pause'){setPaused(true);return;}
