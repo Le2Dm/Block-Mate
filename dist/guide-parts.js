@@ -16,12 +16,12 @@ export function installGuideParts({main,layout,stage}){
  const bar=document.createElement('section');bar.className='scene-current-parts';bar.hidden=true;bar.setAttribute('aria-label','이번 단계에 사용하는 부품');
  const heading=document.createElement('div');heading.className='scene-parts-heading';const title=document.createElement('strong');title.textContent='이번 단계 부품';const hint=document.createElement('small');hint.textContent='1분 뒤 자동으로 숨겨져요';heading.append(title,hint);
  const items=document.createElement('div');items.className='scene-parts-items';const nav=document.createElement('div');nav.className='scene-parts-nav';const prev=document.createElement('button'),next=document.createElement('button'),count=document.createElement('span');prev.type=next.type='button';prev.textContent='‹';next.textContent='›';prev.setAttribute('aria-label','앞 부품 보기');next.setAttribute('aria-label','다음 부품 보기');nav.append(prev,count,next);
- const hide=document.createElement('button');hide.type='button';hide.className='scene-parts-hide';hide.textContent='숨기기';bar.append(heading,items,nav,hide);layout.before(bar);
- const reopen=document.createElement('button');reopen.type='button';reopen.className='scene-parts-reopen';reopen.textContent='부품 보기';reopen.hidden=true;stage.append(reopen);
+ const hide=document.createElement('button');hide.type='button';hide.className='scene-parts-hide';hide.textContent='접기';bar.append(heading,items,nav,hide);layout.before(bar);
+ const reopen=document.createElement('button');reopen.type='button';reopen.className='scene-parts-reopen';reopen.textContent='조립 안내 펼치기';reopen.hidden=true;stage.append(reopen);
  let parts=[],page=0,stepKey=null,signature='';
- const visibility=new PartsVisibility(visible=>{bar.hidden=!visible;main.dataset.partsVisible=String(visible);reopen.hidden=visible||stepKey===null;if(visible)requestAnimationFrame(render);});
+ const visibility=new PartsVisibility(visible=>{bar.hidden=!visible;bar.closest(".guide-side")?.toggleAttribute("data-folded",!visible&&stepKey!==null);reopen.hidden=visible||stepKey===null;if(visible)requestAnimationFrame(render);});
  const render=()=>{
-  const size=innerWidth<=700?1:innerWidth<=1000?2:3,pages=Math.max(1,Math.ceil(parts.length/size));page=Math.min(page,pages-1);items.replaceChildren();
+  const size=innerWidth<=850?1:2,pages=Math.max(1,Math.ceil(parts.length/size));page=Math.min(page,pages-1);items.replaceChildren();
   for(const part of parts.slice(page*size,(page+1)*size)){
    const button=document.createElement('button');button.type='button';button.className='scene-parts-item';button.setAttribute('aria-pressed',String(!!part.selected));button.onclick=()=>part.select?.();
    if(part.image){const image=document.createElement('img');image.src=part.image;image.alt=part.name;button.append(image);}else if(part.draw){const canvas=document.createElement('canvas');canvas.width=canvas.height=100;canvas.setAttribute('aria-label',part.name);button.append(canvas);requestAnimationFrame(()=>{if(canvas.isConnected&&!bar.hidden)part.draw(canvas);});}

@@ -1,5 +1,6 @@
-import {setGuideParts,showGuideParts} from './guide-parts.js?v=2';
-import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=10';
+import {reportHands} from './assembly-help.js';
+import {setGuideParts,showGuideParts} from './guide-parts.js?v=20261220';
+import {organizeGuideLayout,revealGuideCamera,openGuideCameraTools} from './guide-layout.js?v=20261220';
 import {updateGestureMeter} from './gesture-feedback.js?v=12';
 import {PARTS as PRACTICE_PARTS} from './model.js';
 import {SET_60482} from './set-60482.js';
@@ -140,7 +141,7 @@ function command(text,source='직접 입력'){
  if(intent==='pause'){setPaused(true);return;}
  if(intent==='resume'){setPaused(false);return;}
  if(state.paused){say('잠시 멈춘 상태예요. “계속할게”라고 말해 주세요.');return;}
- if(intent==='show-parts'){if(showGuideParts())say('이번 단계 부품을 다시 보여드릴게요. 1분 뒤 자동으로 숨겨져요.');return;}
+ if(intent==='show-parts'){if(showGuideParts())say('이번 단계 부품을 다시 보여드릴게요. 1분 뒤 안내가 접혀요.');return;}
  if(intent==='restart'){restart();return;}
  if(scanner.active){const compact=text.replace(/\s+/g,'');const ordinal=/(첫|1번)/.test(compact)?0:/(두번째|2번)/.test(compact)?1:/(세번째|3번)/.test(compact)?2:null;if(ordinal!==null){scanner.confirm(ordinal);return;}}
  const visibleChoices=$('#dialog').open?[...$('#dialog').querySelectorAll('[data-select-part]')].map(b=>b.dataset.selectPart):state.assistOpen&&!state.checkResult?.match?choices():[];
@@ -186,7 +187,7 @@ function onHands(landmarks,time,tracking={}){
  if(scanner.active)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowZoom:!modelUnavailable,minZoom:.6,maxZoom:1.55,allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});dock.updateGesture(result);state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...state.pose,zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowZoom:!modelUnavailable,minZoom:.6,maxZoom:1.55,allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});if(reportHands(result,landmarks.length,state,()=>gestures.reset(),startMic))return;dock.updateGesture(result);state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.action==='previous'){moveStep(-1);return;}

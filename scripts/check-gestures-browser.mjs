@@ -59,7 +59,7 @@ try{
  const poseSource=`
   function fist(){const p=Array.from({length:21},()=>({x:.5,y:.65,z:0}));p[0]={x:.5,y:.88,z:0};for(const [m,x]of [[5,.39],[9,.48],[13,.57],[17,.65]]){p[m]={x,y:.65,z:0};p[m+1]={x,y:.51,z:0};p[m+2]={x:x+.035,y:.58,z:0};p[m+3]={x:x+.015,y:.70,z:0};}p[1]={x:.39,y:.79,z:0};p[2]={x:.31,y:.69,z:0};p[3]={x:.35,y:.64,z:0};p[4]={x:.42,y:.63,z:0};return p;}
   function thumb(){const p=fist();p[3]={x:.30,y:.53,z:0};p[4]={x:.29,y:.36,z:0};return p;}
-  function question(){const p=fist();p[6]={x:.39,y:.43,z:0};p[7]={x:.48,y:.38,z:0};p[8]={x:.52,y:.41,z:0};p[4]={x:.28,y:.70,z:0};return p;}
+  function question(){const p=fist();p[6]={x:.39,y:.48,z:0};p[7]={x:.36,y:.34,z:0};p[8]={x:.32,y:.23,z:0};p[10]={x:.48,y:.46,z:0};p[11]={x:.51,y:.33,z:0};p[12]={x:.55,y:.22,z:0};return p;}
   window.__time=0;window.feedPose=(kind,duration)=>{const p=kind==='next'?thumb():kind==='question'?question():fist();for(let i=0;i<=duration;i+=50){window.__time+=50;__guide.feed([p],window.__time);}};
  `;
  const report=[];
@@ -78,10 +78,31 @@ try{
    assert.ok(await evaluate(`document.querySelector('canvas[tabindex]').getBoundingClientRect().top<360`),page+' model visible near top');
   }
   await evaluate(`document.querySelector('#camera-toggle').click()`);await wait(`!!document.querySelector('#video').srcObject`);
+  if(page.includes('60482')){
+   await evaluate("document.querySelector('.scene-parts-hide').click()");
+   assert.ok(await evaluate("document.querySelector('.guide-side').offsetHeight===0"));
+   await evaluate("document.querySelector('.scene-parts-reopen').click()");
+   assert.ok(await evaluate("document.querySelector('.guide-side').offsetHeight>0"));
+  }
   await evaluate(poseSource);
   // Simulate the raw 640x480 image coordinates, correcting x for its aspect ratio.
   await evaluate(`const raw=window.__guide.feed;window.__guide.feed=(hands,t)=>raw(hands.map(h=>h.map(p=>({...p,x:.5+(p.x-.5)*.75}))),t);`);
-  await evaluate(`document.querySelector('#model-rotation-lock').click()`);
+  if(page!=='mode2.html'){
+   await evaluate(`if(!document.querySelector('.bm-help').open)document.querySelector('.bm-center>button').click();feedPose('next',1200)`);
+   assert.equal(await evaluate('__guide.state.step'),0,'practice keeps current step');
+   assert.ok(await evaluate("document.querySelector('.bm-help p').textContent.includes('성공')"));
+   await evaluate("new Promise(resolve=>{const d=document.querySelector('.bm-help'); d.addEventListener('close',()=>resolve(true),{once:true});d.close()})");
+   await wait("localStorage.getItem('bm-guide-seen-1')==='yes'");
+   await evaluate("feedPose('neutral',500)");
+  }
+  if(page.includes('60482')){
+   await evaluate("__guide.feed([],__time+=50);__guide.feed([],__time+=50)");
+   await new Promise(resolve=>setTimeout(resolve,2550));
+   await evaluate("__guide.feed([],__time+=50)");
+   assert.ok(await evaluate("!document.querySelector('.bm-center section').hidden"),'recovery options after hand loss');
+   await evaluate("document.querySelector('.bm-center section button').click()");
+  }
+  if(await evaluate("__guide.state.mode!=='control'"))await evaluate(`document.querySelector('#model-rotation-lock').click()`);
   assert.equal(await evaluate('__guide.state.mode'),'control',page+' unlock rotation');
   await evaluate(`feedPose('next',1200)`);assert.equal(await evaluate('__guide.state.step'),1,page+' next');
   assert.equal(await evaluate('__guide.state.mode'),'control',page+' gesture next preserves rotation');
@@ -108,13 +129,13 @@ try{
   await evaluate(`document.querySelector('#model-rotation-lock').click();document.querySelector('#previous').click();document.querySelector('#next').click()`);
   assert.equal(await evaluate('__guide.state.mode'),'assembly',page+' locked navigation stays locked');
   await evaluate(`document.querySelector('#model-rotation-lock').click()`);
-  await evaluate(`feedPose('neutral',400);feedPose('question',800)`);await wait('__speechStarts===1');
+  await evaluate(`feedPose('neutral',400);feedPose('question',1200)`);await wait('__speechStarts===1');
   assert.equal(await evaluate('__guide.state.mic'),true,page+' mic');
   assert.match(await evaluate(`document.querySelector('#feedback').textContent`),/2단계/,page+' current step');
   await evaluate(`__speech.onresult({resultIndex:0,results:[Object.assign([{transcript:'이 단계 어떻게 해?'}],{isFinal:true})]})`);
   assert.equal(await evaluate('__guide.state.step'),1,page+' question preserves step');
   assert.ok((await evaluate(`document.querySelector('#feedback').textContent`)).length>20);
-  await evaluate(`feedPose('neutral',400);feedPose('question',800)`);assert.equal(await evaluate('__speechStarts'),1,page+' no duplicate mic');
+  await evaluate(`feedPose('neutral',400);feedPose('question',1200)`);assert.equal(await evaluate('__speechStarts'),1,page+' no duplicate mic');
   await evaluate(`window.scrollTo(0,0);document.querySelector('#guide-camera-tools')?.removeAttribute('open');`);
   await new Promise(r=>setTimeout(r,100));
   const desktop=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
@@ -129,10 +150,10 @@ try{
   await evaluate(`document.querySelector('.dock-settings').open=true;document.querySelector('.pinch-settings').open=true;`);
   assert.ok(await evaluate(`document.querySelector('#pinch-calibrate').getBoundingClientRect().height>0`),page+' calibration reachable');
   await evaluate(`document.querySelector('.dock-settings').open=false`);
-  await evaluate(`__guide.stopMic();__speechMode='denied';feedPose('neutral',400);feedPose('question',800)`);await wait('__guide.state.mic===false');
+  await evaluate(`__guide.stopMic();__speechMode='denied';feedPose('neutral',400);feedPose('question',1200)`);await wait('__guide.state.mic===false');
   assert.match(await evaluate(`document.querySelector('#toast')?.textContent||document.querySelector('#feedback').textContent`),/마이크|음성/,page+' denied fallback');
-  await evaluate(`__speechMode='throw';feedPose('neutral',400);feedPose('question',800)`);assert.equal(await evaluate('__guide.state.mic'),false,page+' failed start fallback');
-  await evaluate(`window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined;feedPose('neutral',400);feedPose('question',800)`);assert.equal(await evaluate('__guide.state.mic'),false,page+' unsupported fallback');
+  await evaluate(`__speechMode='throw';feedPose('neutral',400);feedPose('question',1200)`);assert.equal(await evaluate('__guide.state.mic'),false,page+' failed start fallback');
+  await evaluate(`window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined;feedPose('neutral',400);feedPose('question',1200)`);assert.equal(await evaluate('__guide.state.mic'),false,page+' unsupported fallback');
   // Paused input and final completion must not emit repeated navigation.
   await evaluate(`__guide.state.paused=true;feedPose('neutral',400);feedPose('next',1200)`);assert.equal(await evaluate('__guide.state.step'),1,page+' paused');
   await evaluate(`__guide.state.paused=false;__guide.gestures.reset();feedPose('neutral',400);`);

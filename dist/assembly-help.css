@@ -1,0 +1,53 @@
+body.scene-guide.focus-workspace.assembly-workspace main{grid-template-rows:minmax(0,1fr) 88px!important}
+body.scene-guide .scene-footer{height:100%;grid-template-columns:120px 1fr 140px}
+body.scene-guide.fit-guide .guide-side{top:56px!important;width:clamp(238px,23vw,310px);max-height:calc(100% - 122px);overflow:auto;background:#fff;display:block!important}
+.guide-side .scene-current-parts{height:auto;padding:8px;display:grid;grid-template-columns:1fr auto auto;gap:5px;border:0;border-bottom:1px solid #ddd;border-radius:0}
+.guide-side .scene-parts-heading{width:auto}
+.guide-side .scene-parts-heading small{display:none}
+.guide-side .scene-parts-items{grid-row:2;grid-column:1/-1;flex-direction:column}
+.guide-side .scene-parts-item{width:100%;flex:auto;height:60px}
+body.scene-guide .guide-side #where{font-size:12px}
+body.scene-guide .guide-side .step-actions,body.scene-guide .guide-side .part-detail{display:none!important}
+body.scene-guide.fit-guide .guide-side[data-folded]{display:none!important}
+body.scene-guide .guide-side:has(.scene-current-parts[hidden]) .scene-step-heading button:first-of-type{display:none}
+body.scene-guide .guide-side .scene-step-heading button[hidden]{display:none!important}
+.bm-center,.bm-center section,.bm-help footer{display:flex;align-items:center;gap:8px}
+.bm-center{background:white;border:1px solid #dde3ec;border-radius:10px;padding:8px 14px;min-width:0}
+.bm-center div{flex:1;font-size:15px}
+.bm-center p,.bm-help p{font-size:13px;line-height:1.45;color:#45556b;margin:3px 0}
+.bm-center progress{width:100%;height:7px;accent-color:#0061ca}
+.bm-center [hidden],.bm-help [hidden]{display:none!important}
+.bm-center button,.bm-help button{color:#004ea9;background:#edf5ff;border-radius:20px;padding:8px 13px;font-size:13px;white-space:nowrap}
+.bm-help{margin:auto;border:0;border-radius:18px;width:min(510px,94vw);max-height:92dvh;padding:22px;color:#152334;overflow:auto}
+.bm-help::backdrop{background:#10213888}
+.bm-help h2{font-size:22px;margin:0 0 10px}
+.bm-help>div{display:flex;align-items:center;padding:7px 0;border-bottom:1px solid #e6ebf2;font-size:13px;line-height:1.5}
+.bm-help b{min-width:78px;text-align:center;font-size:20px}
+.bm-help strong{display:block;font-size:14px}
+.bm-help p{padding:10px;background:#edf5ff;margin:12px 0;border-radius:8px}
+.bm-help footer{justify-content:flex-end}
+.bm-help button:last-child{background:#005ac8;color:white}
+@media(max-width:850px){
+body.scene-guide.focus-workspace.assembly-workspace main{grid-template-rows:minmax(0,1fr) 148px!important}
+body.scene-guide .scene-footer{grid-template-columns:1fr 1fr;grid-template-rows:96px 46px;gap:5px}
+.bm-center{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:1fr auto;gap:2px;padding:4px 8px}
+.bm-center div{grid-column:1/-1;font-size:12px}
+.bm-center p{font-size:11px;margin:0}
+.bm-center button{font-size:11px;padding:4px 7px;min-height:26px}
+.bm-center>button{grid-column:2;grid-row:2}
+body.scene-guide.fit-guide .guide-side{width:min(45vw,238px);left:5px!important;top:50px!important}
+.guide-side .scene-parts-nav{grid-row:3;grid-column:1/-1;justify-content:center}
+.guide-side .scene-parts-heading strong{font-size:11px}
+body.scene-guide .guide-side #step-title{font-size:14px}
+body.scene-guide .guide-side .scene-step-heading strong{display:none}
+}
+@media(max-width:700px){
+ body.scene-guide.fit-guide .guide-side,body.scene-guide.fit-guide #guide-camera-preview:not(.expanded){max-height:38%!important;overflow:auto!important}
+ body.scene-guide.fit-guide .model-stage #model,body.scene-guide.fit-guide .generic-stage #assembly-model{position:absolute!important;inset:calc(38% + 54px) 0 auto!important;height:calc(62% - 114px)!important;width:100%!important}
+ body.scene-guide.fit-guide .guide-side{max-height:38%!important}
+ body.scene-guide.fit-guide #guide-camera-preview:not(.expanded) .assistant{min-height:108px}
+}
+@media(max-width:700px){
+ body.scene-guide #guide-camera-preview .assistant{height:auto!important;max-height:none!important;min-height:134px!important;padding-bottom:28px!important}
+ body.scene-guide #guide-camera-preview .assistant-main{height:auto!important;flex:none!important}
+}
