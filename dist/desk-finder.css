@@ -1,0 +1,26 @@
+body.scene-guide .guide-camera-heading .desk-open{background:#eaf3ff;color:#004cb0;font-weight:700;padding:3px 5px;white-space:nowrap;font-size:11px}
+body.scene-guide .guide-camera-heading{gap:3px;padding:4px 6px}
+@media(max-width:850px){body.scene-guide .guide-camera-heading strong{display:none}}
+.desk-dialog{width:min(680px,96vw);max-height:94dvh;overflow:auto;margin:auto;border:none;border-radius:18px;padding:20px;color:#18263a}
+.desk-dialog::backdrop{background:#10233d99}
+.desk-dialog header,.desk-dialog footer,.desk-list label{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.desk-dialog h2{font-size:20px;margin:0}
+.desk-dialog p{margin:12px 0;font-size:14px;line-height:1.55}
+.desk-dialog [role=status]{color:#064fad;font-weight:600}
+.desk-dialog button{background:#edf4ff;color:#004797;padding:9px 13px;border-radius:24px;font-size:14px}
+.desk-dialog [data-save]{background:#005ac8;color:white}
+.desk-dialog button:disabled{opacity:.45}
+.desk-dialog footer{position:sticky;bottom:0;background:white;padding:12px 0 0;justify-content:flex-end}
+.desk-dialog [hidden]{display:none!important}
+.desk-list label{padding:5px 0}
+.desk-list select{min-width:0;flex:1;padding:9px;border:1px solid #ccd6e6;border-radius:7px;font-size:14px}
+.desk-photo{position:relative;margin:auto;width:fit-content;max-width:100%}
+.desk-photo canvas,.desk-dialog video{display:block;max-height:38dvh;max-width:100%;margin:auto;border-radius:10px}
+.desk-dialog video{background:#eff4f8}
+.desk-photo div,.desk-overlay{position:absolute;inset:0;pointer-events:none;z-index:4}
+.desk-mark{display:block;position:absolute;box-sizing:border-box;border:2px solid #0062ce;border-radius:5px;font-size:12px;color:transparent;box-shadow:0 0 0 1px white}
+.desk-mark.needed{border-color:#00bf71;background:#00bf711a}
+.desk-photo .desk-mark{color:white;text-shadow:0 1px 3px black;font-weight:800;background:#0058b940;text-align:center}
+.desk-photo .desk-mark.needed{background:#00875466}
+.desk-overlay b{display:none}
+.desk-photo .desk-mark b{position:absolute;left:50%;top:-2px;transform:translate(-50%,-65%);background:#005bc8;min-width:20px;border-radius:10px;color:white;line-height:20px;text-shadow:none}

@@ -20,7 +20,7 @@ const server=http.createServer(async(req,res)=>{
   let body=await readFile(file);
   if(name==='/hand-service.js')body=Buffer.from(mockHands);
   if(['/mode1.js','/mode2.js','/model-guide.js'].includes(name))body=Buffer.concat([body,Buffer.from(`\nwindow.__guide={state,command,gestures,feed:(hands,time)=>service.onResult(hands,time,{}),stopMic,startMic};`)]);
-  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.wasm':'application/wasm','.svg':'image/svg+xml','.webp':'image/webp'};
+  const types={'.mjs':'text/javascript','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.wasm':'application/wasm','.svg':'image/svg+xml','.webp':'image/webp'};
   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(body);
  }catch{res.writeHead(404);res.end();}
 });

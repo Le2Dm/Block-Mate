@@ -1,3 +1,5 @@
+import {installDesk} from './desk-finder.js';
+let desk;
 import {gestureQuestion} from './gesture-coach.js';
 import {inspectHands,inspectionPose,partCommand} from './part-closeup.js';
 import {reportHands} from './assembly-help.js?v=3';
@@ -33,7 +35,8 @@ const selectedMatches=()=>needs().some(n=>n.part===state.selected);
 const review=()=>state.reviews[state.step]||(state.reviews[state.step]={checked:false,located:false,completed:false});
 const choices=()=>contextParts(PARTS,needs(),set?PART_SHAPES:{});
 const scanParts=Object.entries(PARTS).filter(([id,p])=>!p.virtual&&(set||['brick4','brick2'].includes(id))).map(([id,p])=>({id,name:p.name,detail:p.detail,code:p.elementId?'엘리먼트 번호 '+p.elementId:'기본 부품 예시',image:p.image}));
-const scanner=createPartScanner({mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=7');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}});
+const scanConfig={mount:$('#part-scanner'),video:$('#video'),startCamera:cameraStart,parts:scanParts,galleryUrl:set?'./assets/vision/60482-gallery.json':null,isNeeded:id=>needs().some(n=>n.part===id),isBlocked:()=>state.paused,onActive:active=>{if(active){openGuideCameraTools();gestures.reset();}},onSay:say,onConfirm:id=>{const pending=state.pending;state.pending=null;choosePart(id,'사진 분석 후보를 직접 확인');if(pending==='where'&&selectedMatches())showLocation();else compare();},createReferences:async()=>{const {renderPartReferences}=await import('./part-reference-renderer.js?v=2'),{makePartMesh}=await import('./guide-3d.js?v=7');const entries=scanParts.map(p=>({id:p.id,create:()=>makePartMesh({...PARTS[p.id],kind:'brick'}),dispose:object=>object.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [o.material].flat())m.dispose();})}));const refs=await renderPartReferences(entries);scanParts.forEach((p,i)=>p.image=entries[i].image);return refs;}};
+const scanner=createPartScanner(scanConfig);
 
 function setPaused(value){if(value)scanner.close();state.paused=value;gestures.reset();say(value?'입력을 멈췄어요. 조립 단계는 그대로예요. “계속할게”라고 말하면 다시 시작해요.':'입력을 다시 켰어요. 현재 단계에서 계속 조립하세요.');update();}
 function renderAssist(){
@@ -57,7 +60,7 @@ function say(text){
  }
 }
 function paint(){if(!modelUnavailable)paintGuideModel($('#model'),modelOptions());}
-function update(){
+function update(){desk?.refresh();
  dock.update({mode:state.mode,mic:state.mic,camera:!!stream,hands:service.ready,paused:state.paused,canControl:!modelUnavailable,stepActions:!state.completed});
  const step=current();$('#step-count').textContent=`${state.step+1} / ${STEPS.length}`;
  $('#step-label').textContent=`조립 단계 ${state.step+1}`;$('#step-title').textContent=step.title;$('#step-description').textContent=step.text;$('#step-why').textContent=step.why;
@@ -137,7 +140,7 @@ function respond(intent){
 function command(text,source='직접 입력'){
  text=String(text||'').trim();if(!text)return;
  if(text===lastCommand&&performance.now()-lastCommandAt<900)return;lastCommand=text;lastCommandAt=performance.now();
- $('#heard').textContent=text;log('명령',`${text} · ${source}`);if(!state.paused&&gestureQuestion(text,say))return;const intent=parseGuideCommand(text);if(!state.paused&&intent!=='mic-off'&&partCommand(text,enlargeParts)){gestures.reset();return;}
+ $('#heard').textContent=text;log('명령',`${text} · ${source}`);if(!state.paused&&desk?.command(text))return;if(!state.paused&&gestureQuestion(text,say))return;const intent=parseGuideCommand(text);if(!state.paused&&intent!=='mic-off'&&partCommand(text,enlargeParts)){gestures.reset();return;}
  if(intent==='mic-off'){stopMic();say('음성 입력을 껐어요.');return;}
  if(intent==='cancel'){scanner.close();state.pending=null;state.drawing=false;closeModal();say('현재 요청을 취소했어요. 조립 단계는 그대로 유지해요.');update();return;}
  if(intent==='pause'){setPaused(true);return;}
@@ -149,7 +152,7 @@ function command(text,source='직접 입력'){
  const visibleChoices=$('#dialog').open?[...$('#dialog').querySelectorAll('[data-select-part]')].map(b=>b.dataset.selectPart):state.assistOpen&&!state.checkResult?.match?choices():[];
  const part=spokenPart(text,visibleChoices,PARTS);if(part){closeModal();choosePart(part,'음성으로 직접 선택한 종류');return;}
 
- if(intent==='identify'||(intent==='compare'&&stream)){closeModal();scanner.capture();return;}
+ if(intent==='identify'||(intent==='compare'&&stream&&(!desk?.pointed||desk.pointed!==state.selected))){closeModal();scanner.capture();return;}
  if($('#dialog').open)closeModal();
  if(intent==='control')setMode('control');else if(intent==='assembly')setMode('assembly');else if(['front','back','side','top','free'].includes(intent))setView(intent);
  else if(intent==='explode')setExploded(1,true);else if(intent==='collapse')setExploded(0,true);
@@ -184,12 +187,12 @@ async function cameraStart(){
  }catch(error){log('카메라·인식 오류',error.name+': '+error.message);toast(error.name==='NotAllowedError'?'카메라 권한을 허용해 주세요. 권한 없이도 화면 조작은 사용할 수 있어요.':error.name==='NotFoundError'?'연결된 카메라를 찾지 못했어요.':error.message||'카메라를 시작하지 못했어요.');}
  finally{cameraPending=false;update();}
 }
-function cameraStop(){scanner.reset('카메라가 꺼졌어요. 사진을 선택하거나 카메라를 다시 켜 주세요.');++frameGeneration;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;state.lastHands=[];state.mode='assembly';state.drawing=false;gestures.reset();$('#gesture-state').textContent='카메라를 켜면 다시 인식해요. 조립 단계는 유지돼요.';log('카메라 중지');update();}
+function cameraStop(){desk?.clear();scanner.reset('카메라가 꺼졌어요. 사진을 선택하거나 카메라를 다시 켜 주세요.');++frameGeneration;service.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;$('#video').srcObject=null;state.lastHands=[];state.mode='assembly';state.drawing=false;gestures.reset();$('#gesture-state').textContent='카메라를 켜면 다시 인식해요. 조립 단계는 유지돼요.';log('카메라 중지');update();}
 function onHands(landmarks,time,tracking={}){
- if(scanner.active)return;
+ if(scanner.active||desk?.open)return;
  if(!stream)return;
  state.lastHands=landmarks;
- const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...(inspectionPose()||state.pose),zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowZoom:!modelUnavailable,minZoom:.6,maxZoom:1.55,allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});if(inspectHands(result))return;if(reportHands(result,landmarks.length,state,()=>gestures.reset(),startMic))return;dock.updateGesture(result);state.lastGesture=result;
+ const result=gestures.update(landmarks,{worldLandmarks:tracking.worldLandmarks,handedness:tracking.handedness,gestureCategories:tracking.gestures,mode:state.mode,...(inspectionPose()||state.pose),zones:state.zones,mirror:state.mirror,now:time,aspect:($('#video').videoWidth||1280)/($('#video').videoHeight||720),allowZoom:!modelUnavailable,minZoom:.6,maxZoom:1.55,allowNext:!state.completed,allowPrevious:state.step>0&&!state.completed,allowQuestion:!state.completed,blocked:state.paused||state.drawing||$('#dialog').open||!!modelDrag});if(inspectHands(result))return;if(desk?.point(result,time))return;if(reportHands(result,landmarks.length,state,()=>gestures.reset(),startMic))return;dock.updateGesture(result);state.lastGesture=result;
  $('#gesture-state').textContent=updateGestureMeter($('.tracking-row'),result,{mode:state.mode});
  $('#tracking-state').textContent=landmarks.length?`${landmarks.length}개 손 감지`:'손 인식 준비 완료';
  if(result.action==='previous'){moveStep(-1);return;}
@@ -307,4 +310,5 @@ function updateSetGuide(){
 $('#model').addEventListener('guide-render-error',e=>{modelUnavailable=true;$('#model-error').hidden=false;$('#model-error').textContent=e.detail;if(set){guideDisplay='manual';updateSetGuide();}});
 $('#model').addEventListener('guide-render-ready',()=>{modelUnavailable=false;$('#model-error').hidden=true;guideDisplay='model';update();});
 organizeGuideLayout({hasSet:!!set});
+desk=installDesk(scanConfig,state,id=>choosePart(id,'책상에서 가리킨 부품'),()=>gestures.reset());
 log('모드 1 시작',set?'60482':'기본 연습');update();playConnection();
